@@ -348,6 +348,29 @@ describe('cmdResume() — next action logic', () => {
   it('suggests verify-run when all 4 core phases approved but verify not passed', () => {
     const out = resume({ approvedPhases: [1, 2, 3, 4] });
     assert.ok(out.includes('verify-run'), 'must suggest verify-run when 4 phases approved');
+    assert.ok(out.includes('Verify: ⬜ Not run'), 'no run recorded → Not run');
+  });
+
+  // VERIFY-ROUTING-0904: a green run awaiting its seal is not "Not run".
+  it('a green unsealed verify-run renders its counts + "not sealed", not "Not run"', () => {
+    const out = resume({
+      approvedPhases: [1, 2, 3, 4], completedPhases: [1, 2, 3, 4],
+      verifyRanAt: '2026-04-29T14:55:47.563Z',
+      lastVerifyRun: { passed: 36, failed: 0, skipped: 0, manual: 0, at: '2026-04-29T14:55:47.563Z' },
+    });
+    assert.ok(out.includes('Verify: ⬜ 36 passed / 0 failed — not sealed'), out);
+    assert.ok(!out.includes('Verify: ⬜ Not run'), 'must not say Not run over a green run');
+    assert.ok(out.includes('verify-complete'), 'the next step is the seal');
+  });
+
+  it('a green run the cascade invalidated (events only, no verifyRanAt) stays "Not run"', () => {
+    const out = resume({
+      approvedPhases: [1, 2, 3, 4], completedPhases: [1, 2, 3, 4],
+      events: [{ at: '2026-04-29T14:55:47.563Z', event: 'verify-run', phase: 'verify',
+                 passed: 36, failed: 0, skipped: 0, manual: 0 }],
+    });
+    assert.ok(out.includes('Verify: ⬜ Not run'), out);
+    assert.ok(!out.includes('36 passed'), 'the invalidated run must not be described');
   });
 
   it('suggests aitri validate when all phases approved and verify passed', () => {

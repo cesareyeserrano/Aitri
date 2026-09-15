@@ -1501,6 +1501,198 @@ describe('nextActions ordering', () => {
         const snap = buildProjectSnapshot(dir);
         const action = snap.nextActions.find(a => a.priority === 5);
         assert.equal(action.command, 'aitri verify-run');
+        // VERIFY-ROUTING-0904: the rung names the red run, not "Aitri now re-runs".
+        assert.match(action.reason, /2 failing — fix the implementation, then re-run/);
+        assert.equal(action.severity, 'warn');
+      } finally { cleanup(dir); }
+    });
+
+    // ── VERIFY-ROUTING-0904 — a green, unsealed run routes to the seal, not to a repeat ──
+    // Field: the snapshot knew the run happened (36/0/0) yet status said "Not run" and the
+    // ladder pointed back at verify-run — a 7-minute battery re-offered against Aitri's own
+    // verify-complete pointer. The exit is verify-complete unless the ref binding says the
+    // code moved since (then verify-complete would refuse, so the honest rung is verify-run).
+    it('routes a green unsealed run (≥1 pass / 0 fail) to verify-complete with the counts', () => {
+      const dir = tmpDir();
+      try {
+        seedPhase4Approved(dir, [
+          { at: '2026-04-29T14:55:47.563Z', event: 'verify-run', phase: 'verify',
+            passed: 36, failed: 0, skipped: 0, manual: 0 },
+        ]);
+        const snap = buildProjectSnapshot(dir);
+        assert.equal(snap.pipelines[0].verify.passed, false, 'precondition: not sealed');
+        const action = snap.nextActions.find(a => a.priority === 5);
+        assert.ok(action, 'expected a priority-5 verify next-action');
+        assert.equal(action.command, 'aitri verify-complete');
+        assert.match(action.reason, /36 passed \/ 0 failed — not sealed yet/);
+        assert.equal(action.severity, 'info');
+      } finally { cleanup(dir); }
+    });
+
+    it('a green unsealed run with skips still routes to verify-complete (coverage is its call)', () => {
+      const dir = tmpDir();
+      try {
+        seedPhase4Approved(dir, [
+          { at: '2026-04-29T14:55:47.563Z', event: 'verify-run', phase: 'verify',
+            passed: 12, failed: 0, skipped: 3, manual: 0 },
+        ]);
+        const snap = buildProjectSnapshot(dir);
+        const action = snap.nextActions.find(a => a.priority === 5);
+        assert.equal(action.command, 'aitri verify-complete');
+        assert.match(action.reason, /12 passed \/ 0 failed \/ 3 skipped/);
+      } finally { cleanup(dir); }
+    });
+
+    it('a green unsealed run whose code moved since (refState stale) routes to verify-run, not to a refusing verify-complete', () => {
+      const dir = tmpDir();
+      try {
+        gitInit(dir);
+        seedPhase4Approved(dir, [
+          { at: '2026-04-29T14:55:47.563Z', event: 'verify-run', phase: 'verify',
+            passed: 36, failed: 0, skipped: 0, manual: 0 },
+        ]);
+        fs.writeFileSync(path.join(dir, 'app.js'), 'export const v = 1;\n');
+        gitAddCommit(dir, 'verified tree');
+        const ref = gitHead(dir);
+        saveConfig(dir, {
+          projectName: 'p', artifactsDir: 'spec',
+          approvedPhases:  [1, 2, 3, 4],
+          completedPhases: [1, 2, 3, 4],
+          verifyRanAt: '2026-04-29T14:55:47.563Z',
+          verifyRanRef: ref,
+          lastVerifyRun: { passed: 36, failed: 0, skipped: 0, manual: 0, at: '2026-04-29T14:55:47.563Z' },
+        });
+        fs.writeFileSync(path.join(dir, 'app.js'), 'export const v = 2;\n');   // behavioral change after the run
+        gitAddCommit(dir, 'code moved');
+        const snap = buildProjectSnapshot(dir);
+        assert.equal(snap.pipelines[0].verify.refState, 'stale', 'precondition: the binding says stale');
+        const action = snap.nextActions.find(a => a.priority === 5);
+        assert.equal(action.command, 'aitri verify-run');
+        assert.match(action.reason, /was green \(36 passed\) but behavioral code changed since/);
+        assert.equal(action.severity, 'warn');
+      } finally { cleanup(dir); }
+    });
+
+    it('a green unsealed run bound to a commit not in history (unreachable) routes to verify-run', () => {
+      const dir = tmpDir();
+      try {
+        gitInit(dir);
+        seedPhase4Approved(dir, []);
+        fs.writeFileSync(path.join(dir, 'app.js'), 'export const v = 1;\n');
+        gitAddCommit(dir, 'init');
+        saveConfig(dir, {
+          projectName: 'p', artifactsDir: 'spec',
+          approvedPhases:  [1, 2, 3, 4],
+          completedPhases: [1, 2, 3, 4],
+          verifyRanAt: '2026-04-29T14:55:47.563Z',
+          verifyRanRef: '0000000000000000000000000000000000000000',
+          lastVerifyRun: { passed: 36, failed: 0, skipped: 0, manual: 0, at: '2026-04-29T14:55:47.563Z' },
+        });
+        const snap = buildProjectSnapshot(dir);
+        assert.equal(snap.pipelines[0].verify.refState, 'unreachable');
+        const action = snap.nextActions.find(a => a.priority === 5);
+        assert.equal(action.command, 'aitri verify-run');
+        assert.match(action.reason, /not in this history — re-run before sealing/);
+      } finally { cleanup(dir); }
+    });
+
+    it('a green unsealed run whose results file is gone routes to verify-run (verify-complete would name itself)', () => {
+      const dir = tmpDir();
+      try {
+        seedPhase4Approved(dir, []);
+        saveConfig(dir, {
+          projectName: 'p', artifactsDir: 'spec',
+          approvedPhases:  [1, 2, 3, 4],
+          completedPhases: [1, 2, 3, 4],
+          verifyRanAt: '2026-04-29T14:55:47.563Z',
+          verifyResultsHash: 'deadbeef',                 // a run stamped a file…
+          lastVerifyRun: { passed: 36, failed: 0, skipped: 0, manual: 0, at: '2026-04-29T14:55:47.563Z' },
+        });                                              // …that is not on disk any more
+        const snap = buildProjectSnapshot(dir);
+        assert.equal(snap.pipelines[0].verify.resultsBinding, 'missing-file');
+        const action = snap.nextActions.find(a => a.priority === 5);
+        assert.equal(action.command, 'aitri verify-run');
+        assert.match(action.reason, /04_TEST_RESULTS\.json is missing — re-run to re-bind/);
+      } finally { cleanup(dir); }
+    });
+
+    it('a green unsealed run whose results file was edited routes to verify-run', () => {
+      const dir = tmpDir();
+      try {
+        seedPhase4Approved(dir, []);
+        writeJsonSpec(dir, '04_TEST_RESULTS.json', { summary: { passed: 36, failed: 0 }, results: [] });
+        saveConfig(dir, {
+          projectName: 'p', artifactsDir: 'spec',
+          approvedPhases:  [1, 2, 3, 4],
+          completedPhases: [1, 2, 3, 4],
+          verifyRanAt: '2026-04-29T14:55:47.563Z',
+          verifyResultsHash: 'deadbeef',                 // stamp does not match the file on disk
+          lastVerifyRun: { passed: 36, failed: 0, skipped: 0, manual: 0, at: '2026-04-29T14:55:47.563Z' },
+        });
+        const snap = buildProjectSnapshot(dir);
+        assert.equal(snap.pipelines[0].verify.resultsBinding, 'mismatch');
+        const action = snap.nextActions.find(a => a.priority === 5);
+        assert.equal(action.command, 'aitri verify-run');
+        assert.match(action.reason, /was edited since — re-run to re-bind/);
+      } finally { cleanup(dir); }
+    });
+
+    it('a cascade-invalidated run (event log only, no verifyRanAt) is not a run: generic verify-run rung, no summary', () => {
+      const dir = tmpDir();
+      try {
+        // seedPhase4Approved sets verifyRanAt; a cascade deletes it (state.js#cascadeInvalidate)
+        // but leaves the event log — the fallback must not resurrect the ghost.
+        seedPhase4Approved(dir, [
+          { at: '2026-04-29T14:55:47.563Z', event: 'verify-run', phase: 'verify',
+            passed: 36, failed: 0, skipped: 0, manual: 0 },
+        ]);
+        const cfg = JSON.parse(fs.readFileSync(path.join(dir, '.aitri'), 'utf8'));
+        delete cfg.verifyRanAt;
+        fs.writeFileSync(path.join(dir, '.aitri'), JSON.stringify(cfg));
+        const snap = buildProjectSnapshot(dir);
+        assert.equal(snap.pipelines[0].verify.lastRunSummary, null);
+        assert.equal(snap.pipelines[0].verify.ran, false);
+        const action = snap.nextActions.find(a => a.priority === 5);
+        assert.equal(action.command, 'aitri verify-run');
+        assert.match(action.reason, /Aitri now re-runs the tests independently/);
+      } finally { cleanup(dir); }
+    });
+
+    it('feature scope: a green unsealed run routes to feature verify-complete <name>', () => {
+      const dir = tmpDir();
+      try {
+        saveConfig(dir, {
+          projectName: 'p', artifactsDir: 'spec',
+          approvedPhases: [1, 2, 3, 4, 5], completedPhases: [1, 2, 3, 4, 5], verifyPassed: true,
+        });
+        writeJsonSpec(dir, '01_REQUIREMENTS.json', {
+          project_name: 'p',
+          functional_requirements:     [{ id: 'FR-001', priority: 'MUST', type: 'logic', title: 't', acceptance_criteria: ['AC1'] }],
+          non_functional_requirements: [], user_stories: [],
+        });
+        const fdir = path.join(dir, 'features', 'f1');
+        fs.mkdirSync(path.join(fdir, 'spec'), { recursive: true });
+        fs.writeFileSync(path.join(fdir, 'FEATURE_IDEA.md'), '# f1\n');
+        saveConfig(fdir, {
+          projectName: 'f1', artifactsDir: 'spec',
+          approvedPhases:  [1, 2, 3, 4],
+          completedPhases: [1, 2, 3, 4],
+          verifyRanAt: '2026-04-29T14:55:47.563Z',
+          lastVerifyRun: { passed: 9, failed: 0, skipped: 0, manual: 0, at: '2026-04-29T14:55:47.563Z' },
+        });
+        fs.writeFileSync(path.join(fdir, 'spec', '01_REQUIREMENTS.json'), JSON.stringify({
+          project_name: 'f1',
+          functional_requirements:     [{ id: 'FR-101', priority: 'MUST', type: 'logic', title: 't', acceptance_criteria: ['AC1'] }],
+          non_functional_requirements: [], user_stories: [],
+        }));
+        fs.writeFileSync(path.join(fdir, 'spec', '02_SYSTEM_DESIGN.md'), '# d\n');
+        fs.writeFileSync(path.join(fdir, 'spec', '03_TEST_CASES.json'), JSON.stringify({ test_cases: [] }));
+        fs.writeFileSync(path.join(fdir, 'spec', '04_BUILD_REPORT.json'), JSON.stringify({ files_created: ['x'], technical_debt: [] }));
+        const snap = buildProjectSnapshot(dir);
+        const action = snap.nextActions.find(a => a.scope === 'feature:f1' && a.priority === 5)
+          || snap.nextActions.find(a => /feature verify-(run|complete) f1/.test(a.command));
+        assert.ok(action, `expected a verify rung for f1, got: ${JSON.stringify(snap.nextActions.map(a => a.command))}`);
+        assert.equal(action.command, 'aitri feature verify-complete f1');
       } finally { cleanup(dir); }
     });
 

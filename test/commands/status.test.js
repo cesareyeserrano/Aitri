@@ -282,6 +282,73 @@ describe('cmdStatus --json', () => {
     assert.ok('createdAt' in byName['undated'], 'field present even when null (stable shape)');
   });
 
+  // VERIFY-ROUTING-0904: a green run awaiting its seal is not "Not run" — the label
+  // carries the counts and the seal pointer; nextAction is verify-complete, not a repeat.
+  it('text verify line — a green unsealed run shows its counts + "not sealed", nextAction is verify-complete', () => {
+    const dir = tmpDir();
+    initFlatProject({ dir, rootDir: ROOT_DIR, err: (m) => { throw new Error(m); }, VERSION: '0.1.52' });
+    const config = loadConfig(dir);
+    config.approvedPhases  = [1, 2, 3, 4];
+    config.completedPhases = [1, 2, 3, 4];
+    config.verifyPassed    = false;
+    config.verifyRanAt     = '2026-04-29T14:55:47.563Z';
+    config.lastVerifyRun   = { passed: 36, failed: 0, skipped: 0, manual: 0, at: '2026-04-29T14:55:47.563Z' };
+    saveConfig(dir, config);
+    const specDir = path.join(dir, config.artifactsDir || 'spec');
+    fs.mkdirSync(specDir, { recursive: true });
+    fs.writeFileSync(path.join(specDir, '01_REQUIREMENTS.json'), '{"functional_requirements":[]}');
+    fs.writeFileSync(path.join(specDir, '02_SYSTEM_DESIGN.md'), '# Design\n');
+    fs.writeFileSync(path.join(specDir, '03_TEST_CASES.json'), '{"test_cases":[]}');
+    fs.writeFileSync(path.join(specDir, '04_BUILD_REPORT.json'), '{"files_created":[]}');
+
+    const lines = [];
+    const orig = console.log.bind(console);
+    console.log = (...a) => lines.push(a.join(' '));
+    try { cmdStatus({ dir, VERSION: '0.1.52', args: [] }); } finally { console.log = orig; }
+    const text = lines.join('\n');
+    assert.ok(text.includes('36 passed / 0 failed — not sealed'), text);
+    assert.ok(!text.includes('Not run — required before deploy'), 'must not say Not run over a green run');
+    assert.ok(text.includes('aitri verify-complete'), 'the ladder names the seal as the next step');
+
+    const json = captureJson(() => cmdStatus({ dir, VERSION: '0.1.52', args: ['--json'] }));
+    assert.equal(json.nextAction, 'aitri verify-complete');
+  });
+
+  // Adversarial find (rc.17 pre-commit): a cascade deletes lastVerifyRun/verifyRanAt but not
+  // the event log; the snapshot's event fallback resurrected the pre-cascade green run and
+  // the new rung routed a re-approved phase 4 to verify-complete over nothing. No run
+  // timestamp → no run summary → "Not run" + verify-run, as before the change.
+  it('text verify line — a green run invalidated by a cascade (no verifyRanAt) is "Not run", nextAction verify-run', () => {
+    const dir = tmpDir();
+    initFlatProject({ dir, rootDir: ROOT_DIR, err: (m) => { throw new Error(m); }, VERSION: '0.1.52' });
+    const config = loadConfig(dir);
+    config.approvedPhases  = [1, 2, 3, 4];   // re-approved after the cascade, no new run
+    config.completedPhases = [1, 2, 3, 4];
+    config.verifyPassed    = false;
+    delete config.verifyRanAt;
+    delete config.lastVerifyRun;
+    config.events = [{ at: '2026-04-29T14:55:47.563Z', event: 'verify-run', phase: 'verify',
+                       passed: 36, failed: 0, skipped: 0, manual: 0 }];   // the ghost
+    saveConfig(dir, config);
+    const specDir = path.join(dir, config.artifactsDir || 'spec');
+    fs.mkdirSync(specDir, { recursive: true });
+    fs.writeFileSync(path.join(specDir, '01_REQUIREMENTS.json'), '{"functional_requirements":[]}');
+    fs.writeFileSync(path.join(specDir, '02_SYSTEM_DESIGN.md'), '# Design\n');
+    fs.writeFileSync(path.join(specDir, '03_TEST_CASES.json'), '{"test_cases":[]}');
+    fs.writeFileSync(path.join(specDir, '04_BUILD_REPORT.json'), '{"files_created":[]}');
+
+    const lines = [];
+    const orig = console.log.bind(console);
+    console.log = (...a) => lines.push(a.join(' '));
+    try { cmdStatus({ dir, VERSION: '0.1.52', args: [] }); } finally { console.log = orig; }
+    const text = lines.join('\n');
+    assert.ok(text.includes('Not run — required before deploy'), text);
+    assert.ok(!text.includes('36 passed'), 'the invalidated run must not be described');
+
+    const json = captureJson(() => cmdStatus({ dir, VERSION: '0.1.52', args: ['--json'] }));
+    assert.equal(json.nextAction, 'aitri verify-run');
+  });
+
   it('text features section — failing features first, counts shown for both pass and fail (v0.1.83+)', () => {
     const dir = tmpDir();
     initFlatProject({ dir, rootDir: ROOT_DIR, err: (m) => { throw new Error(m); }, VERSION: '0.1.83' });

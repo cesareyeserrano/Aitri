@@ -6,6 +6,46 @@
 
 ---
 
+## [2.2.0-rc.17] — 2026-09-15 — a green verify-run no longer reads as "Not run" or routes back to itself (VERIFY-ROUTING-0904) — canary
+
+Field (T-Ledger, 2026-09-04): `verify-run` finished 36/0/0 and printed its `verify-complete`
+pointer; `status` then said `Not run — required before deploy` and `→ Next:` offered
+`verify-run` again — a 7-minute battery re-offered against Aitri's own pointer. The snapshot
+knew the run happened (`verify.lastRunSummary`), but `status`, `resume` and the ladder read
+only `verify.passed`, which is set by the seal, not by the run. The all-skip and all-manual
+runs had their own rungs since alpha.12; the healthy run fell through.
+
+- **A finished run with ≥1 pass / 0 fails routes to the seal:** `→ Next: aitri verify-complete
+  (verify-run produced 36 passed / 0 failed — not sealed yet; verify-complete checks coverage
+  and gates)`. Feature scope emits `aitri feature verify-complete <name>`.
+- **Three exits where the seal would refuse route to `verify-run` with the real reason** —
+  the ref binding says the code moved since (`stale` / `unreachable`, ADR-085), or the results
+  file the run stamped is missing / edited (`resultsBinding`). The missing-file case matters
+  twice: `verify-complete`'s own refusal reads this ladder for its `Next:`, so routing it to
+  `verify-complete` would have named itself.
+- **A red run's rung says so:** `last verify-run had 2 failing — fix the implementation, then
+  re-run` (was: "Phase 4 approved — Aitri now re-runs the tests independently", which reads as
+  a first run).
+- **`status` / `resume` verify line:** `⬜ 36 passed / 0 failed — not sealed` instead of
+  `Not run`; the STALE / UNREACHABLE / non-portable suffixes now render on a green-unsealed run
+  too (the binding is stamped by the run, not by the seal). The label states the fact only;
+  the `→ Next:` ladder names the step, so the two can never disagree.
+- **A cascade-invalidated run is no longer resurrected from the event log.** `cascadeInvalidate`
+  deletes `lastVerifyRun` + `verifyRanAt` so nothing describes a pre-cascade run, but the
+  snapshot's event-log fallback (kept for pre-rc.25 projects) rebuilt the summary from the
+  surviving `verify-run` event — with the new rung that would have routed a re-approved phase
+  4 to `verify-complete` over a run the cascade had thrown away (pre-commit adversarial find).
+  Now `lastVerifyRun` is authoritative when present and the event-log fallback only runs while
+  `verifyRanAt` is still recorded → after a cascade: `Not run` + `verify-run`, as before.
+- Contract: `status --json` `phases[].verify.status` keeps its `"passed" | "not_run"` enum;
+  `nextAction` changes value in the cases above (it is the ladder's output). No schema change.
+
+Tests: `test/snapshot.test.js` (green → verify-complete, with skips, stale → verify-run,
+unreachable → verify-run, missing-file → verify-run, mismatch → verify-run, cascade ghost →
+generic verify-run, feature scope, red-run reason), `test/commands/status.test.js` (text line +
+`--json` nextAction, cascade ghost), `test/commands/resume.test.js` (Verify line, cascade ghost).
+The all-skip / all-manual / never-ran rungs keep their pins.
+
 ## [2.2.0-rc.16] — 2026-09-11 — TC ids are unique across the project: Phase 3 refuses an id another pipeline already plans, verify-run warns on older plans (TC-ID-COLLISION-0911, ADR-092) — canary
 
 Found while analyzing field feedback FB-VERIFY-ONCE-0911. `verify-run` credits a plan TC by its
