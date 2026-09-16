@@ -6,6 +6,52 @@
 
 ---
 
+## [2.2.0-rc.18] — 2026-09-15 — one root verify-run covers every sealed feature whose tests it ran; the ladder stops asking for N re-verifications (VERIFY-FANOUT-0915, ADR-093) — canary
+
+Field (T-Ledger, 2026-09-15): 23 feature pipelines, 22 sealed, **21 stale at HEAD** because one
+commit to shared code stales every stamped verdict. **155 feature verify runs are committed in
+that project's history; 121 of them ran after the feature was already sealed — about 16 hours.
+One batch re-verified 21 features on the same commit the root had just been verified at (2.8 h,
+zero findings). Not one of the 121 caught a regression the root run would not have caught.** Every
+feature there runs the project's whole suite, and so does the root — the root run was already
+executing those tests, parsing their TC ids and throwing them away. At 300 features the same
+shape is ~45 h per merge.
+
+- **A root `verify-run` now records what it saw of every sibling** — `pipelines_observed` in
+  `04_TEST_RESULTS.json` (root scope only, additive, hash-bound, nothing gates on it):
+  `{ planned, seen, missing, failed, collisions, failed_ids?, missing_ids? }` per feature.
+- **A sealed feature the root run covers loses its re-verify rung.** `status`/`resume` show
+  `verify ✅ (covered by root @<ref>)` instead of a bare `(stale)` next to no action.
+- **Coverage is refused unless all of it holds:** root's verdict is `fresh` and its results are
+  `bound`, no root `required` gate failed, the record parses to its exact shape, every one of the
+  feature's automated TCs was seen **passing** (a `skip`/`todo` is not evidence, ids match
+  exactly), none failed, none collides with another pipeline's id (ADR-092), the feature's own
+  results are `bound`, its plan is stamped and undrifted, and **no code inside the feature's own
+  directory changed since the root run** — the last one closes a real hole: in a contained layout
+  the root's frame calls everything under `layoutRoot/` state, so a feature's own code can move
+  while the root still reads `fresh`.
+- **New signal: a sealed feature whose test FAILED in the root run now gets a rung that says so**,
+  naming the ids. Until now that was a stderr note and nothing else — invisible to every surface.
+- **Untouched on purpose:** feature seals, `feature verify-complete` (still refuses a stale ref),
+  the deploy gate (root only), and the `status --json` / `validate --json` shapes. The feature's
+  own required quality gates are **not** re-run by the root — coverage means its tests passed at
+  HEAD, not that its feature-only gates were re-executed.
+- `templates/AGENTS.md`: agents are told to re-verify **at the root first** and never to walk
+  every feature — consumer projects pick it up on `adopt --upgrade`.
+
+Adversarial pass before commit closed two defects the tests had not reached: the coverage guards
+were **fail-open** (`undefined > 0` is false, so a record missing its counters read as covered),
+and a malformed id list would **throw inside every snapshot-building command** — `status`,
+`resume`, `validate`, `verify-complete`. Both are closed by one normalizer at read; coverage also
+now requires the feature's plan to be hash-stamped, because drift detection is itself fail-open
+without a stored hash.
+
+Tests (`test/verify-fanout.test.js`, 34): what the record does and refuses to record (pass-only,
+exact match, manual + `verified_manually` exclusion, collisions, absent on feature/all-manual
+runs), and the derivation (covered; failed/missing/collisions/drift/unstamped-plan/tampered-record
+/root-stale/root-gate-failed/feature-code-moved all keep the rung; in-flight features untouched;
+ten hostile-input cases that must neither cover nor throw; `status --json` shape unchanged).
+
 ## [2.2.0-rc.17] — 2026-09-15 — a green verify-run no longer reads as "Not run" or routes back to itself (VERIFY-ROUTING-0904) — canary
 
 Field (T-Ledger, 2026-09-04): `verify-run` finished 36/0/0 and printed its `verify-complete`

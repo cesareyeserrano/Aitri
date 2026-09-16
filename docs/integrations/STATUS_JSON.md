@@ -1,6 +1,6 @@
 # `aitri status --json` — Machine-Readable Project Snapshot
 
-**Aitri version:** v2.2.0-rc.17+
+**Aitri version:** v2.2.0-rc.18+
 **Stability:** Additive-only. Legacy fields (used by Hub pre-v0.1.77) preserved indefinitely.
 **Scope:** Single-machine CLI consumers. For remote (GitHub-URL) consumers, use `.aitri` + `spec/` directly per [SCHEMA.md](./SCHEMA.md) / [ARTIFACTS.md](./ARTIFACTS.md).
 
@@ -269,7 +269,7 @@ Priority-ordered list of suggested commands. Priority is a stable small integer 
 | 2 | Drift on an approved phase (any pipeline), **or** an approved core artifact missing from disk (`artifact_missing`, v2.0.0-rc.149+ — emits `aitri validate` with severity `critical`) |
 | 3 | One or more critical/high bugs open, **or** unresolved upgrade findings (`upgradeFindings[]` non-empty on any pipeline — artifacts need agent re-authoring) |
 | 4 | `reconcileState.status === 'pending'` on root, **or** `reconcile.uncountedFiles > 0` (off-pipeline source changes detected at snapshot time). **Suppressed while any critical/high bug is open** — `reconcile --resolve` refuses under blocking bugs, so the ladder directs to priority 3 first |
-| 5 | Phase 4 approved but verify not yet passed (any pipeline) |
+| 5 | Phase 4 approved but verify not yet passed (any pipeline); a finished green run that is not sealed routes to `verify-complete` instead of repeating the battery (v2.2.0-rc.17+), **or** a passed verdict whose code binding is `stale`/`unreachable` (ADR-085) — except a sealed feature the root run covers (v2.2.0-rc.18+, ADR-093: the root run executed all its automated tests green at HEAD, so its re-verify rung is dropped) |
 | 6 | Pending phase work (any pipeline) |
 | 7 | All approved + verify passed: `aitri validate` (deploy-readiness confirmation) when the audit is missing/stale, **or** per-pipeline `verify-run` refresh suggestions when the audit is fresh but a pipeline's verify is stale (>14 days) |
 | 9 | Audit missing or stale (>60 days) |

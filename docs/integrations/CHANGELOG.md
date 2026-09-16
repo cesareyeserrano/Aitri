@@ -18,6 +18,25 @@ A mixed upgrade (some additive, some breaking) is always `— breaking` — the 
 
 ---
 
+## v2.2.0-rc.18 — 2026-09-15 — root `04_TEST_RESULTS.json` gains `pipelines_observed`; a sealed feature the root run covers loses its re-verify rung (VERIFY-FANOUT-0915, ADR-093) — additive
+
+**New optional field, root scope only.** `04_TEST_RESULTS.json#pipelines_observed` — an object
+keyed by feature name, `{ planned, seen, missing, failed, collisions, failed_ids?, missing_ids? }`.
+A project's runner is normally its whole suite, so a root `verify-run` already executes every
+feature's tests; it parsed their ids and discarded them. This records what it saw. `seen` counts
+a **pass** and nothing else, ids match exactly (no case fallback), TCs the sibling planned as
+`manual` or already accepted as `verified_manually` are excluded from `planned`, and the field is
+**absent** on feature-scope runs, on all-manual runs, when the e2e dispatch was killed or its
+output was not fully captured, and when no sibling has an automated plan. It is bound by
+`.aitri#verifyResultsHash` like the rest of the file. **Nothing gates on it.**
+
+**Behavioral change readers may notice:** `status --json#nextAction` and the priority-5 ladder no
+longer emit `aitri feature verify-run <name>` for a sealed feature whose automated tests the root
+run saw pass at HEAD (see STATUS_JSON.md's ladder table). The feature's own `verify.status`,
+`refState` and seal are unchanged, `feature verify-complete` still refuses a stale ref, and the
+deploy gate still reads root only. No shape change to `status --json` or `validate --json`: the
+coverage state lives on the internal snapshot entry and is rendered in the text surfaces only.
+
 ## v2.2.0-rc.15 — 2026-09-11 — `.aitri#verifyRanRef` is the commit `verify-run` STARTED on; `verifyRanDirty` covers both ends of the run (VERIFY-REF-PRERUN-0911, ADR-085 Addendum 2) — additive
 
 No shape change, no new field. `verifyRanRef` used to be read after the runner, the e2e
