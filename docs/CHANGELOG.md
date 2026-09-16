@@ -6,6 +6,63 @@
 
 ---
 
+## [2.2.0-rc.19] — 2026-09-15 — four test-craft rules, each from a defect that fired in a real project; the agent-instruction template gets its first content pins (TEST-CRAFT-0904) — canary
+
+Briefing/instruction text only — no command, schema, gate or artifact changed. Consumer projects
+pick it up on `adopt --upgrade`. Every rule below is a rule about **how tests are written**, and
+each one traces to a concrete failure, not to a style preference.
+
+**`templates/phases/tests.md` — three rules for Phase 3:**
+- **A wall-clock budget asserted inside the suite measures the harness, not the code.** The same
+  suite gets run again under coverage instrumentation, which multiplies elapsed time, so an
+  "under N ms" assertion goes red on healthy code — intermittently, across every pipeline sharing
+  that suite (field: a `required` gate flapping across 13 features + root). The damage is the
+  reflex it produces: the budget gets raised until it stops firing, and then it can never catch
+  the regression it existed for. The briefing now names two sound shapes instead — assert **work
+  done** (operations, queries, allocations) rather than elapsed time, or keep the budget and have
+  the instrumented pass skip it — and points a cross-pass performance commitment at a
+  `quality_gates` entry, where it belongs.
+- **A guard test that pins something to a commit must carry its own retirement instructions.** An
+  anchor test ("this file has not changed since `<SHA>`") will one day fire for a legitimate
+  reason, and at that moment the cheapest-looking move is to delete it — which is exactly the move
+  it exists to prevent. Field: an agent proposed deleting one when an unrelated fix had to touch
+  the guarded file. The rule: the failure message must state the legitimate resolution —
+  re-anchor deliberately and record why in the same change; never delete, never comment out.
+- **Teardown is not guaranteed — fixtures must survive a killed run.** A run cut short by a
+  timeout, Ctrl-C or the OS never reaches `finally`/`afterEach`, so a fixture that plants inside
+  the PROJECT tree leaves debris the next run reads as real (field: a planted secret that a
+  scanner gate then reported as a genuine finding; a probe file the suite then collected as a
+  genuine failing test — neither points back at the fixture that left it). Plant in a temp tree
+  the test owns; where a tool under test must scan the project tree, use a marker name no human
+  would write and **sweep at startup as well as in teardown** — the startup sweep is what recovers
+  from the previous killed run.
+
+**`templates/AGENTS.md` — one rule:**
+- **Never run two `verify-run`s at once.** A single run dispatches strictly in series, and that is
+  what keeps it interpretable. Two runs on one tree share its ports, its test database and its
+  build output, and the failures that produces belong to neither run — they read as product
+  defects, are not reproducible in isolation, and cost a full re-run to dismiss. Field: 9 kernel
+  OOM events in 7 days from hand-overlapped runs, plus two bugs (shared test-DB accounts, a shared
+  planted probe) that were caused by the overlap rather than by the product.
+
+**New: `test/agent-instructions.test.js`.** `templates/AGENTS.md` is the highest-leverage prose in
+the repo — it is written into every consumer project and tells other teams' agents what to do —
+and nothing pinned its content: the existing tests only checked that the four agent files exist and
+are identical, so any clause could be deleted in an edit with the whole suite green (rc.18's own
+root-first rule shipped unpinned; it is pinned now). The new suite pins the clauses whose absence
+would cause measurable damage, each with the damage named, and deliberately does **not** pin the
+whole file — that would freeze prose and make every wording improvement a test failure.
+
+It also corrects a wrong belief this repo held about that file: it is **not** copied byte-for-byte.
+`writeAgentFiles` renders it (`render('AGENTS', layoutEmissionVars(config))`) so each project reads
+its own layout paths, and `render()` blanks a key it was not given — so a mistyped or newly invented
+`{{KEY}}` would ship a sentence with a hole in it to every consumer project, silently. The suite now
+renders the template across three layouts (flat, contained, root-level artifacts) and fails on any
+unresolved placeholder or blanked path.
+
+Tests: 3 clause pins in `test/rendered-briefing.test.js` (the only detector these rhetorical rules
+have), 8 in `test/agent-instructions.test.js`. Suite 2502.
+
 ## [2.2.0-rc.18] — 2026-09-15 — one root verify-run covers every sealed feature whose tests it ran; the ladder stops asking for N re-verifications (VERIFY-FANOUT-0915, ADR-093) — canary
 
 Field (T-Ledger, 2026-09-15): 23 feature pipelines, 22 sealed, **21 stale at HEAD** because one

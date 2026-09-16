@@ -1,6 +1,6 @@
 # Aitri — Integration Model
 
-**Version:** v2.2.0-rc.18+
+**Version:** v2.2.0-rc.19+
 **Owner:** This document is the authoritative description of how the Aitri ecosystem is structured.
 
 ---
