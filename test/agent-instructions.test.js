@@ -26,6 +26,18 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const AGENTS = fs.readFileSync(path.join(ROOT, 'templates', 'AGENTS.md'), 'utf8');
 
 describe('templates/AGENTS.md — verification discipline clauses', () => {
+  // VERIFY-EXIT-GATE-0928 (rc.21, ADR-095). Field: five seals on a runner exit 1 with zero parsed
+  // failures — the agent read the divergence note and sealed anyway, because the rules said the
+  // exit code was informational.
+  it('states that a non-zero runner exit is a red run even with green parsed TCs, and forbids forcing exit 0', () => {
+    assert.match(AGENTS, /a non-zero exit is a red run even when every parsed TC passed/i,
+      'the gate must be stated where the agent reads the rules, or it seals on the old belief');
+    assert.match(AGENTS, /do not wrap the runner to force exit 0/i,
+      'the invisible laundering path must be named as forbidden');
+    assert.match(AGENTS, /explained by a threshold coverage gate/i,
+      'the one exemption must be stated so the agent does not chase a phantom failure');
+  });
+
   // TEST-CRAFT-0904. Field: one project logged 9 kernel OOM events in 7 days from verify-runs
   // overlapped by hand, and two of its bugs (shared test-DB accounts, a shared planted probe)
   // were CAUSED by two copies of the suite running on one tree — not by the product.

@@ -385,6 +385,28 @@ describe('a sealed feature covered by the root run loses its re-verify rung', ()
     } finally { cleanup(root); }
   });
 
+  it('VERIFY-EXIT-GATE-0928: a root run whose runner exited non-zero with no parsed failure covers nothing', () => {
+    const { root } = seedSealedProject(null);
+    try {
+      const rootResults = JSON.stringify({
+        results: [{ tc_id: 'TC-001h', status: 'pass' }],
+        summary: { total: 1, passed: 1, failed: 0, skipped: 0 },
+        exit_code: 1,                              // red exit, every parsed TC green
+        pipelines_observed: { f1: clean },
+      });
+      fs.writeFileSync(path.join(root, 'spec', '04_TEST_RESULTS.json'), rootResults);
+      const cfgPath = path.join(root, '.aitri');
+      const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+      cfg.verifyResultsHash = hashResultsFile(rootResults);
+      fs.writeFileSync(cfgPath, JSON.stringify(cfg));
+      const snap = buildProjectSnapshot(root);
+      const f1 = snap.pipelines.find(p2 => p2.scopeName === 'f1');
+      assert.equal(f1.verify.coverage, undefined, 'a red root run cannot stand in for the feature');
+      assert.equal(f1.verify.uncovered?.reason, 'root_run_red');
+      assert.ok(featureRung(snap), 'the re-verify rung must survive');
+    } finally { cleanup(root); }
+  });
+
   it('a root run with a failing REQUIRED gate covers nothing', () => {
     const { root } = seedSealedProject(null);
     try {

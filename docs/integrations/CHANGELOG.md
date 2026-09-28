@@ -18,6 +18,20 @@ A mixed upgrade (some additive, some breaking) is always `— breaking` — the 
 
 ---
 
+## v2.2.0-rc.21 — 2026-09-28 — `04_TEST_RESULTS.json#exit_code` / `e2e_exit_code` become gating: a non-zero exit with zero parsed failures is a red run that `verify-complete` refuses (VERIFY-EXIT-GATE-0928, ADR-095) — additive
+
+**No field changed shape; the SEMANTIC of two existing fields changed.** Since rc.43 / rc.171 the
+contract said `exit_code` and `e2e_exit_code` were "informational, never a gate — Aitri keys
+pass/fail on parsed TCs". **Now: a numeric non-zero value while `summary.failed === 0` is a red
+run** — `verify-run` resets `verifyPassed`, `verify-complete` refuses to seal, the next-action
+ladder routes to `verify-run`, and the root run does not cover sibling features (ADR-093 blanket).
+Exemption: a threshold coverage gate row with `status: "fail"` explains the RUNNER's exit (Aitri
+instrumented it). `null` (all-manual) and an absent `e2e_exit_code` (killed e2e, recorded as
+`e2e_run`) are not applicable. Marked additive because no reader's shape changes and Hub reads
+neither field; a reader that derived "sealable" from `summary` alone must now also read the two
+exits (or simply trust `verifyPassed`, which already folds them). No new `.aitri` field: the
+downgrade hatch was deliberately NOT built (ADR-095 records the trigger and its shape).
+
 ## v2.2.0-rc.20 — 2026-09-28 — `reconcile-pending` event gains `verifyPassedKept: true` when the verify verdict already certifies the drift (FB-VERIFY-COST-0914) — additive
 
 **New optional event field.** The `reconcile-pending` event (transition into pending, and drift

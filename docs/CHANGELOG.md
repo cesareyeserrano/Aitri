@@ -6,6 +6,57 @@
 
 ---
 
+## [2.2.0-rc.21] — 2026-09-28 — a dispatch that exits non-zero is a red run, whatever the parsed TCs say: `verify-complete` refuses it, `verify-run` resets the seal, the ladder routes to `verify-run` (VERIFY-EXIT-GATE-0928, ADR-095) — canary
+
+Gate change. No artifact or `.aitri` field changed shape; two existing fields
+(`04_TEST_RESULTS.json#exit_code`, `#e2e_exit_code`) stop being informational.
+
+**The defect.** `verify-run` keyed pass/fail on parsed TC ids and printed a note when the runner
+(or the Playwright auto-run) exited non-zero with no parsed failure; `verify-complete` never read
+either exit code. A test failing without a TC id in its title, a crash after the last test, a
+setup/teardown/webServer error — all sealed and deployed. Field: T-Ledger, five seals on exit 1
+with zero parsed failures (the latest two days before this release, on rc.19), twelve commits
+carrying the signature, and a bug record stating the owner discards such runs by hand. "Aitri keys
+on parsed TCs only" was never a decision: it descends from an rc.43 attribution whose "benign
+skip" example does not hold (`node --test` exits 0 on skips). Every declared quality_gate was
+already judged by its exit code (ADR-037); the test runner was the one dispatch that was not.
+
+**The rule.** A numeric non-zero `exit_code` or `e2e_exit_code` while `summary.failed === 0` is a
+red run. One predicate (`unexplainedRedExits`, `lib/state.js`), three readers, same document:
+- **`verify-run`:** the Z1 reset also fires on a red exit (otherwise the sticky seal kept
+  `deployable` and the ladder never entered the verify branch). The note becomes a ⚠ that says
+  verify-complete will refuse. The results file is still written (diagnosis + bug prompt).
+- **`verify-complete`:** refuses, after the failing-TC refusal and before the stub prompt — guarded
+  by "no parsed failure", so a parsed failure keeps owning its exit and the stub acknowledgement
+  path is untouched. Feature scope adds that the failure may belong to another pipeline when the
+  feature's runner executes the whole suite.
+- **Ladder (`status`/`resume`):** a red-green run routes to `verify-run` naming the exit, never
+  into the refusal (rc.17's rule). **ADR-093 blanket:** a red root run covers no sibling
+  (`root_run_red`).
+- **Not applicable:** `exit_code: null` (all-manual) and an absent `e2e_exit_code` (killed e2e,
+  already handled via `e2e_run`). **Exemption:** a threshold coverage gate row that reads `fail`
+  explains the runner's exit — Aitri itself injected `--coverage`, and a runner-level threshold
+  makes a green suite exit 1; that verdict belongs to the gate row (which honours `required`). The ad-hoc
+  `--coverage-threshold` flag now writes the same row (`required: false`, `source: "flag"`) so the exemption
+  covers both instrumentation paths (post-panel adversarial pass). Every red message also names "the
+  runner's own threshold (coverage, lint-in-test)" as a cause, so the operator does not chase a phantom test.
+- **No downgrade hatch.** The panel's kill seat showed every motivating case dissolves (coverage →
+  the exemption; a sibling's failure → a real red; flaky teardown → a defect by rc.19's rules) and
+  a declared hatch buys visibility, not prevention. ADR-095 records the trigger (a runner that is
+  non-zero by design on a green suite) and the shape to build then (manifest `exit_code_policy`).
+- **Upgrade residual:** a seal earned on a red run before rc.21 is not retroactively reset; the
+  next `verify-run` resets it. A project with a chronically red runner blocks at its next
+  `verify-complete` — that is the point.
+- **Docs:** `docs/integrations/ARTIFACTS.md` (`exit_code`, `e2e_exit_code` no longer
+  "informational, never a gate"), integrations CHANGELOG (semantic change, additive marker with the
+  change in bold), `templates/AGENTS.md` (the rule, the exemption, "do not wrap the runner to force
+  exit 0", the whole-suite feature note; line 195 no longer overstates), ARCHITECTURE row.
+- **Tests:** `test/verify-exit-gate.test.js` (predicate incl. null/absent/failed-owns-it/coverage
+  exemption; verify-run Z1 + note; verify-complete runner red, e2e red, feature wording, tc-verify
+  laundering, all-manual untouched; ladder routes to verify-run and the seal rung is gone;
+  `redExits` is not an enumerable status field), `test/verify-fanout.test.js` (`root_run_red`),
+  `test/agent-instructions.test.js` (template clause).
+
 ## [2.2.0-rc.20] — 2026-09-28 — `reconcile` keeps a verify verdict that already certifies the drift, and `--resolve` checks the verdict's ref itself (FB-VERIFY-COST-0914 bucket C, ADR-094) — canary
 
 Gate change in `aitri reconcile` / `reconcile --resolve` (git baselines only); one additive event
