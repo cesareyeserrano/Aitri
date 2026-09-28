@@ -18,6 +18,20 @@ A mixed upgrade (some additive, some breaking) is always `— breaking` — the 
 
 ---
 
+## v2.2.0-rc.20 — 2026-09-28 — `reconcile-pending` event gains `verifyPassedKept: true` when the verify verdict already certifies the drift (FB-VERIFY-COST-0914) — additive
+
+**New optional event field.** The `reconcile-pending` event (transition into pending, and drift
+growth while pending) now carries `verifyPassedKept: true` when a `verifyPassed` verdict survived:
+its `verifyRanRef` is `fresh` for HEAD (no behavioral diff `verifyRanRef..HEAD`, not dirty-stamped —
+the rule `verify-complete` applies at the seal; a `dirty` verdict is cleared), so every drifted file
+was already inside the certified tree. Not a schema change but a gate change worth knowing:
+`reconcile --resolve` now refuses a `stale`/`unreachable`/`dirty` verdict itself (ADR-094), so a
+reader must not infer "resolved" from `verifyPassed` alone. In that case `verifyPassed` and `verifySummary` are left untouched. `verifyPassedCleared`
+keeps its meaning and never co-occurs with `verifyPassedKept`. Git baselines only — the mtime
+method (no ref binding) still clears unconditionally, exactly as before. Readers that only look
+for `verifyPassedCleared` keep working; a reader that inferred "pending ⇒ verdict cleared" must
+now read the flag instead.
+
 ## v2.2.0-rc.18 — 2026-09-15 — root `04_TEST_RESULTS.json` gains `pipelines_observed`; a sealed feature the root run covers loses its re-verify rung (VERIFY-FANOUT-0915, ADR-093) — additive
 
 **New optional field, root scope only.** `04_TEST_RESULTS.json#pipelines_observed` — an object

@@ -6,6 +6,55 @@
 
 ---
 
+## [2.2.0-rc.20] — 2026-09-28 — `reconcile` keeps a verify verdict that already certifies the drift, and `--resolve` checks the verdict's ref itself (FB-VERIFY-COST-0914 bucket C, ADR-094) — canary
+
+Gate change in `aitri reconcile` / `reconcile --resolve` (git baselines only); one additive event
+field, no schema type changed.
+
+**The defect (two halves of one root).** (a) Entering `pending` cleared `verifyPassed`
+unconditionally, assuming the verdict predated the off-pipeline commits. Since rc.15 the verdict
+carries the commit it certified (`verifyRanRef`), so the assumption was checkable — and false in
+the common order "commit the fix → `verify-run` → `verify-complete` → `reconcile` → `--resolve`":
+every drifted file is committed and inside the certified HEAD, yet `--resolve` refused with
+"verify has not passed for current code" and the operator re-ran `verify-complete` to get the
+identical verdict back. Field: T-Ledger 14-sep, 15-sep, 28-sep-2026 (event log: `verify-complete`
+15:58:05 → `reconcile-pending` 15:58:19 `verifyPassedCleared` → `verify-complete` 15:58:28); the
+project kept a memory note prescribing a workaround order. (b) The mirror hole: `--resolve` gated on
+the `verifyPassed` flag alone and never asked WHICH commit it certified. Set-level drift tracking
+cannot see a later commit to an already-pending path (documented since rc.158 as needing "a
+verify-time ref binding"), so a seal at H2 followed by another behavioral commit to the same file
+resolved at H3 with a verdict that never saw H3. The binding has existed since rc.15; nothing read it
+at the resolve.
+
+**The fix.** One rule, read at both moments, the same rule `verify-complete` applies at the seal
+(`verifyRefFreshness`, ADR-085 M1):
+- **`reconcile` (transition into pending / drift growth):** keeps the verdict when it is `fresh`
+  (no behavioral diff `verifyRanRef..HEAD`, tree clean at run time), printing `verify verdict kept`.
+  Clears on `stale`, `unreachable`, `unbound` (pre-rc.15 seal), mtime baselines — the stale-proof
+  protection the clear exists for is untouched. **`dirty` is cleared, not kept** (adversarial pass
+  pre-commit): a dirty verdict tested HEAD plus uncommitted edits; revert them and HEAD's committed
+  content was never under test while the tree reads clean.
+- **`--resolve` gate 1 now checks the ref, not just the flag:** `stale` and `unreachable` refuse
+  with the same doctrine as the seal; `dirty` refuses too — stricter than the seal on purpose,
+  because a baseline stamp certifies committed content and a dirty run never tested HEAD as
+  committed. `unbound` degrades to pre-rc.20 behavior. The refusal names the cause and the order:
+  commit, `verify-run`, `verify-complete` at this HEAD, resolve.
+- **Ladder (`status`/`resume`):** a pending root whose seal is `stale`/`unreachable`/`dirty` no
+  longer gets the `reconcile --resolve` rung (it would refuse — the visible-deadlock class rc.17
+  removed); stale/unreachable already have the P5 `verify-run` rung, and dirty now gets one at P4 with
+  the commit-first reason (second adversarial pass, pre-commit). An unsealed pending root keeps the
+  rung as before.
+- **`.aitri` events (additive):** `reconcile-pending` carries `verifyPassedKept: true` when the
+  verdict survived (never together with `verifyPassedCleared`). `docs/integrations/SCHEMA.md` updated.
+- **`templates/AGENTS.md`:** the reconcile section no longer says detection always clears the
+  verdict; either order works, and `--resolve` now says why when the verdict is not for HEAD.
+- **Tests:** `test/reconcile-verify-kept.test.js` (11) — kept when bound to HEAD; cleared when bound
+  to a pre-drift commit; cleared when unbound; kept on growth already inside the certified HEAD;
+  dirty → cleared; `--resolve` refuses a kept verdict after a same-path commit (set unchanged,
+  ref stale); `--resolve` refuses a dirty-sealed verdict on a now-clean tree; kept + fresh + clean
+  → `--resolve` reaches the human TTY gate with no re-verify; ladder: stale seal → no `--resolve` rung, dirty seal → P4
+  `verify-run` rung, fresh seal → `--resolve` rung.
+
 ## [2.2.0-rc.19] — 2026-09-15 — four test-craft rules, each from a defect that fired in a real project; the agent-instruction template gets its first content pins (TEST-CRAFT-0904) — canary
 
 Briefing/instruction text only — no command, schema, gate or artifact changed. Consumer projects

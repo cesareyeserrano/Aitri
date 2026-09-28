@@ -1,6 +1,6 @@
 # Aitri — `.aitri` Schema Contract
 
-**Aitri version:** v2.2.0-rc.19+
+**Aitri version:** v2.2.0-rc.20+
 **Maintenance rule:** Update this file in the same commit as any `.aitri` schema change.
 
 ---
@@ -112,7 +112,7 @@ Written automatically by state-mutating commands: `complete`, `approve`, `verify
 }
 ```
 
-Valid `event` values: `"started"`, `"completed"`, `"approved"`, `"rejected"`, `"upgrade_migration"` (v2.0.0+), `"rehash"` (v2.0.0-alpha.3+), `"approve_preflight_autofix"` (v2.0.0-alpha.27+), `"layout_migrated"` (v2.0.0-rc.78+ — emitted once by `adopt --upgrade --layout`), `"verify-run"`, `"verify-complete"` (both carry `phase: "verify"`), `"verify-spec-complete"` (carries `phase: "adopt"`), `"reconcile-resolved"` (carries `phase: null`), `"reconcile-pending"` (v2.0.0-rc.149+ — carries `phase: null` + `{ files, method }`, and `verifyPassedCleared: true` when detecting the off-pipeline changes also invalidated a prior verify verdict; emitted on the transition INTO pending, and since v2.0.0-rc.158 also when the pending drift set GROWS while already pending **and there was a `verifyPassed` verdict to clear** — that re-emission additionally carries `grew: <new-file count>`; growth with nothing to clear updates `pendingFiles` silently, so "no event" does NOT imply "no growth")
+Valid `event` values: `"started"`, `"completed"`, `"approved"`, `"rejected"`, `"upgrade_migration"` (v2.0.0+), `"rehash"` (v2.0.0-alpha.3+), `"approve_preflight_autofix"` (v2.0.0-alpha.27+), `"layout_migrated"` (v2.0.0-rc.78+ — emitted once by `adopt --upgrade --layout`), `"verify-run"`, `"verify-complete"` (both carry `phase: "verify"`), `"verify-spec-complete"` (carries `phase: "adopt"`), `"reconcile-resolved"` (carries `phase: null`), `"reconcile-pending"` (v2.0.0-rc.149+ — carries `phase: null` + `{ files, method }`, and `verifyPassedCleared: true` when detecting the off-pipeline changes also invalidated a prior verify verdict; emitted on the transition INTO pending, and since v2.0.0-rc.158 also when the pending drift set GROWS while already pending **and there was a `verifyPassed` verdict to clear** — that re-emission additionally carries `grew: <new-file count>`; growth with nothing to clear updates `pendingFiles` silently, so "no event" does NOT imply "no growth"; since v2.2.0-rc.20 the event instead carries `verifyPassedKept: true` (never together with `verifyPassedCleared`) when a `verifyPassed` verdict survived the transition because its `verifyRanRef` is `fresh` for HEAD (no behavioral diff `verifyRanRef..HEAD`, not dirty-stamped — the rule `verify-complete` applies at the seal; a `dirty` verdict is cleared) — git baselines only; the mtime method still clears unconditionally. Since the same version `reconcile --resolve` re-checks that freshness itself and refuses a `stale`/`unreachable`/`dirty` verdict (ADR-094))
 
 **`phase` field:** usually the numeric phase key, but it may also be a phase ALIAS string (e.g. `"discovery"`, `"ux"`, `"review"`, `"verify"`, `"adopt"`, `"upgrade"`) or **`null`** for a global/non-phase event (e.g. `reconcile-resolved`). The string set is not exhaustive — readers must accept number | string | null.
 

@@ -10,7 +10,7 @@
  * manufactures off-pipeline drift out of Aitri's own writes, and the reconcile cycle then
  * never closes —
  *
- *   reconcile (drift found) → clears verifyPassed
+ *   reconcile (drift found) → clears verifyPassed (unconditionally then; since rc.20 only when the verdict does not certify HEAD)
  *   → --resolve refuses: "verify has not passed"
  *   → verify-run/complete → they rewrite `.aitri` + 04_TEST_RESULTS.json
  *   → --resolve refuses: "uncommitted behavioral changes: .aitri"
