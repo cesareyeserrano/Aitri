@@ -6,6 +6,36 @@
 
 ---
 
+## [2.2.0-rc.22] — 2026-09-28 — verify-run names the work it did twice: a gate whose output repeats TC ids the auto-run or the runner already credited gets a duplicate-work advisory with both durations; the double-execution nudge recognises a gate named `e2e` and no longer tells you to keep it (DUP-WORK-ADVISORY-0904) — canary
+
+Advisory only — nothing blocks, nothing credited changes, no artifact field added.
+
+**The defect.** Per verify-run in the field (T-Ledger, 22 pipelines) ~480 s, of which the e2e suite
+ran twice (the Playwright auto-run + an `e2e` gate over the same suite) and the unit suite ran again
+for a command-mode coverage gate — 77 % of every run, invisible in a pass/fail summary. The only
+detector was the rc.171 nudge, which grepped the literal "playwright" in the gate name/command and
+missed the common shape `{name:"e2e", command:"./e2e.sh"}`. Its advice ("do NOT just delete the
+gate — a required gate blocks on ANY e2e failure") was true until rc.21 made the auto-run's exit
+code block too; since then a gate running the same suite with the same config protects nothing.
+
+- **Mechanical detection, not a heuristic:** `runQualityGates` accepts an optional sink and hands
+  the caller the TC ids each gate's FULL output carried (the artifact keeps only the 600-char
+  tail; nothing new is persisted). `verify-run` intersects them with what the auto-run credited
+  and with what the runner credited, separately, and prints per gate:
+  `⚠ duplicate work: gate "e2e" re-ran N TC(s) the Playwright auto-run already credited (auto-run
+  166 s + gate 165 s = 76 % of this 433 s run)`, or the runner variant pointing at the threshold
+  coverage form. A gate whose reporter prints no ids yields no line (no false positive by binary
+  name — `npm run coverage` vs `npm run test:run` are both `npm`).
+- **`hasPlaywrightGate`** also matches a gate NAMED `e2e` (bare word, name only — `eslint
+  src/e2e/**` is not an e2e gate), so the nudge fires on the field shape.
+- **Nudge rewritten for rc.21:** the auto-run's exit code now blocks like a required gate, so a
+  same-suite/same-config gate adds no protection — delete it or point it at a different config or
+  a scoped check; if kept, raise its `timeout_ms`.
+- **Tests:** `test/dup-work-advisory.test.js` — name-token matching (and the lint-path
+  non-match), the sink (ids delivered, row unchanged, no sink → unchanged), end to end: e2e
+  duplicate advisory with durations + share and the nudge; runner duplicate advisory; silent
+  gate → no line, no nudge for lint.
+
 ## [2.2.0-rc.21] — 2026-09-28 — a dispatch that exits non-zero is a red run, whatever the parsed TCs say: `verify-complete` refuses it, `verify-run` resets the seal, the ladder routes to `verify-run` (VERIFY-EXIT-GATE-0928, ADR-095) — canary
 
 Gate change. No artifact or `.aitri` field changed shape; two existing fields

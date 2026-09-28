@@ -3472,8 +3472,11 @@ describe('e2e blind spots (FB-VERIFY-BLINDSPOTS-0710)', () => {
       const shim = seedPw(dir, { gates: [{ name: 'e2e', command: 'npx playwright test' }] });
       const stderr = runWithShim(dir, shim);
       assert.match(stderr, /executes twice per verify-run/, 'the double-run nudge must fire');
-      assert.match(stderr, /5-minute timeout/, 'the gate-vs-runner timeout asymmetry must be named');
-      assert.match(stderr, /Do NOT just delete the gate/, 'the guidance must protect the blocking half');
+      assert.match(stderr, /5 minutes \(vs the runner's 15\)/, 'the gate-vs-runner timeout asymmetry must be named');
+      // rc.21 (ADR-095): the auto-run's exit code now blocks like a required gate, so the pre-rc.21
+      // guidance ("do NOT just delete the gate") inverted — a same-suite gate adds no protection.
+      assert.match(stderr, /adds no protection/, 'post-rc.21 guidance: the duplicate gate protects nothing');
+      assert.doesNotMatch(stderr, /Do NOT just delete the gate/, 'the stale advice must be gone');
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
 
