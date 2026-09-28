@@ -1314,6 +1314,10 @@ describe('cmdApprove() — FR snapshot for downstream phases (TPA-11)', () => {
       captureAll(() => cmdApprove({ dir, args: ['architecture'], err: noopErr }));
       const config = loadConfig(dir);
       assert.deepEqual((config.frSnapshots || {})['2'], ['FR-001', 'FR-002']);
+      // Cause C (rc.23): the content companion is written alongside the id set.
+      const content = (config.frContentSnapshots || {})['2'];
+      assert.deepEqual(Object.keys(content || {}).sort(), ['FR-001', 'FR-002']);
+      assert.ok(Object.values(content).every(h => /^[0-9a-f]{16}$/.test(h)), 'short sha256 per FR');
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
 

@@ -6,6 +6,37 @@
 
 ---
 
+## [2.2.0-rc.23] — 2026-09-28 — the FR delta hint names an FR that changed but kept its id: `~ modified: FR-x` on a cascaded re-derivation (FB-SCOPE-CHANGE-0914 Cause C) — canary
+
+Advisory hint + one additive `.aitri` field; no gate changed.
+
+**The defect (verified, field).** When an upstream requirements change cascades a phase, `run-phase`
+diffs the current FR *id set* against `frSnapshots` and names what was added or removed. An FR
+whose text, priority or acceptance criteria changed but kept its id produced NO hint — exactly the
+"changed my mind" case (T-Ledger `transferencias`: one string inside a kept FR; the re-derivation
+went in blind and carried the old wording over).
+
+- **`.aitri#frContentSnapshots[phase] = { FR-id: hash }`** (additive; `frSnapshots` is a public
+  `array<string>` and could not change element type). Written by `approve` of a downstream phase
+  next to `frSnapshots`. The hash covers the FR object **and** every user story linked to it by
+  `requirement_id` — acceptance criteria live there (phase1.js), so a criterion change counts.
+  Canonical key order: a re-serialized file does not read as "every FR modified".
+- **`run-phase`:** the hint gains `~ modified: FR-x  (text, priority or acceptance criteria changed
+  — re-derive its coverage, do not carry it over)` and now fires on modified alone. A phase approved
+  before rc.23 has no content snapshot → id-only hint, never a false "modified".
+- **Order-independent (adversarial pass):** stories and acceptance criteria are sorted by id inside
+  the hash — the agent re-emits the whole file and their order within an FR is unconstrained, so a
+  reorder-only re-emit must not read as modified.
+- **rc.22 follow-ups (same adversarial pass):** the gate-output sink now runs every stdout parser the
+  runner path uses (generic, vitest, pytest, go, playwright — a coverage gate re-running a pytest or
+  `go test -v` suite is now named too) and is keyed by gate index, so two gates with the same name
+  no longer overwrite each other's ids. `templates/AGENTS.md` now says the delta hint names
+  added/removed/modified FRs.
+- **Docs:** `docs/integrations/SCHEMA.md` (row + shared-field list), integrations CHANGELOG.
+- **Tests:** `test/commands/run-phase.test.js` — text change → `~ modified`; AC change under the
+  FR's story → modified; key-order-only re-serialization → no hint; story/AC reorder → no hint; no
+  content snapshot → no "modified". `test/commands/approve.test.js` — the companion snapshot is written.
+
 ## [2.2.0-rc.22] — 2026-09-28 — verify-run names the work it did twice: a gate whose output repeats TC ids the auto-run or the runner already credited gets a duplicate-work advisory with both durations; the double-execution nudge recognises a gate named `e2e` and no longer tells you to keep it (DUP-WORK-ADVISORY-0904) — canary
 
 Advisory only — nothing blocks, nothing credited changes, no artifact field added.

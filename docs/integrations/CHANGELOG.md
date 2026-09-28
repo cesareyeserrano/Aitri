@@ -18,6 +18,14 @@ A mixed upgrade (some additive, some breaking) is always `— breaking` — the 
 
 ---
 
+## v2.2.0-rc.23 — 2026-09-28 — `.aitri` gains `frContentSnapshots` (per-phase, per-FR content hash) so a re-derivation can name a MODIFIED FR (FB-SCOPE-CHANGE-0914 Cause C) — additive
+
+**New optional shared field** `frContentSnapshots: { "<phase>": { "<FR-id>": "<16-hex>" } }`, written
+on the same downstream `approve` that writes `frSnapshots`. The hash covers the FR object and the
+user stories linked to it by `requirement_id` (their acceptance criteria included), serialized with
+sorted keys so a re-saved file hashes the same. Readers that ignore it keep working; `frSnapshots`
+is unchanged (`array<string>` — its element type could not change, hence the new field).
+
 ## v2.2.0-rc.21 — 2026-09-28 — `04_TEST_RESULTS.json#exit_code` / `e2e_exit_code` become gating: a non-zero exit with zero parsed failures is a red run that `verify-complete` refuses (VERIFY-EXIT-GATE-0928, ADR-095) — additive
 
 **No field changed shape; the SEMANTIC of two existing fields changed.** Since rc.43 / rc.171 the

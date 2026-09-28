@@ -46,7 +46,7 @@ describe('runQualityGates — optional TC-id sink (nothing persisted)', { skip: 
       fs.chmodSync(path.join(dir, 'gate.sh'), 0o755);
       const sink = new Map();
       const [row] = runQualityGates([{ name: 'e2e', command: './gate.sh' }], dir, { tcIdsByGate: sink });
-      assert.deepEqual([...sink.get('e2e')].sort(), ['TC-001e', 'TC-002h']);
+      assert.deepEqual([...sink.get(0)].sort(), ['TC-001e', 'TC-002h'], 'keyed by index in the returned array');
       assert.deepEqual(Object.keys(row).sort(), ['command', 'duration_ms', 'exit_code', 'name', 'output', 'required', 'status'],
         'the sink adds no field to the artifact row');
       const [plain] = runQualityGates([{ name: 'e2e', command: './gate.sh' }], dir);
