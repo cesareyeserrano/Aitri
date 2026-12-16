@@ -113,6 +113,7 @@ The behavioral allowlist filters out documentation, build manifests, lockfiles, 
 If an artifact was modified after approval, `aitri status` shows `⚠️  DRIFT` on that phase. Two paths:
 
 - **Content drift** (meaningful edits to artifact content): run `aitri approve <phase>` to re-approve. Aitri TTY-gates the re-approval and walks you through a review checklist. Re-approving cascade-invalidates downstream phases.
+- **If `approve` prints `RE-APPROVAL`**, the artifact was edited in place and re-completed since the human last approved it (the `complete` path re-stamps the hash, so it is not flagged as drift): present the diff shown to the human before continuing — in agent mode the approval is recorded, the review is not. If `complete` prints that an artifact is **byte-identical to the version last approved** after an upstream cascade, tell the human: re-confirming with `approve` is enough only if the upstream change should not have affected it; otherwise re-derive with `run-phase`.
 - **Bookkeeping drift only** (hash stale but content effectively unchanged — e.g. after a `git rebase` rewrote the artifact identically): `aitri rehash <phase>` updates the stored hash in place without cascading. Use this **only** when you have read the diff and confirmed nothing semantic changed.
 
 ---

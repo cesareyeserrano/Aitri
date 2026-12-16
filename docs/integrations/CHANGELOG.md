@@ -18,6 +18,12 @@ A mixed upgrade (some additive, some breaking) is always `— breaking` — the 
 
 ---
 
+## v2.2.0-rc.29 — 2026-12-16 — `.aitri` gains `reapprovalPending` and `lastApprovedHashes` (WORKPLAN-1215 A1) — additive
+
+- `.aitri#reapprovalPending` (`{ "<phase>": { at, prevHash, newHash } }`): written by `complete` when an approved artifact was edited in place and re-completed; consumed by `approve` (shows the diff), cleared by `approve`, `run-phase` of that phase, and the cascade for downstream phases.
+- `.aitri#lastApprovedHashes` (`{ "<phase>": "<sha256>" }`): the hash at the last approval; survives `cascadeInvalidate` (which still deletes `artifactHashes` for the reset phases). `complete` prints "byte-identical to the version last approved" when a cascaded artifact matches it.
+- No gate changes: approval proceeds exactly as before on both paths; the human is no longer blind on the `complete` path.
+
 ## v2.2.0-rc.28 — 2026-12-16 — `fr_coverage` gains NFR entries; `complete 3` blocks on an acceptance criterion no TC references; NFR-targeted TCs need no story/AC (WORKPLAN-1215 C1) — additive
 
 - `04_TEST_RESULTS.json#fr_coverage[]`: `verify-run` (and the `tc verify` recompute) emit one entry per FR **and one per NFR that at least one TC targets** (`fr_id: "NFR-001"`). Same entry shape. A reader that joins on `functional_requirements` is unaffected; a reader that counts entries as "FRs" now counts targeted NFRs too. `verify-complete`'s MUST gate still reads MUST **FRs** only; Phase 5's claim-vs-evidence join is explicitly FR-only; the MUST-NFR line stays advisory.

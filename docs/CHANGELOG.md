@@ -6,6 +6,14 @@
 
 ---
 
+## [2.2.0-rc.29] — 2026-12-16 — the human stops re-approving blind: an in-place edit shows its diff at approve, and a cascade-reset artifact that came back unchanged says so (WORKPLAN-1215 A1 / FB-SCOPE-CHANGE-0914 gap, FB-LAB-1209 lab 3) — canary
+
+The additive slice of Track A (proportional change). Two facts the pipeline computed and discarded, now kept in `.aitri` and said at the moment they matter. No gate changes.
+- **Diff on the `complete` path.** An approved artifact edited in place and re-completed had its approval withdrawn and its hash RE-STAMPED by `complete`, so `approve` saw no drift and the human re-approved a changed artifact blind — the drift path showed a diff, this path showed nothing (field case T-Ledger `transferencias`, recorded under FB-SCOPE-CHANGE-0914; lab 3). `complete` now leaves `reapprovalPending[phase]`; `approve` prints `RE-APPROVAL — <artifact> was edited in place and re-completed` plus the bounded `git diff` (or, if the edit is already committed, how to see it) and clears the marker. `run-phase` re-derivation clears it too; a cascade clears it for the phases it resets.
+- **"Unchanged since its last approval".** The cascade deletes `artifactHashes` for the reset phases, so nothing could tell a re-derived artifact that came back byte-identical (lab 3: the UX spec was re-approved identical, with no way to know) from one that changed. `lastApprovedHashes[phase]` is stamped at approve and survives the cascade; `complete` on a cascade-reset artifact whose hash equals it says so and names both exits (re-confirm with `approve`, or `run-phase` if the upstream change should have changed it). Information only — whether re-confirming is right stays the human's judgment (ADR-080); the ladder is unchanged (that is Track A2's panel).
+- From the adversarial pass: a complete-path re-approval is recorded like a drift one (`driftReapprovals` entry `via: 'complete'`, event `afterEdit`) — before, consuming the marker left no trace while the drift path left two; the no-diff note distinguishes committed / untracked / no-git and shows the approved→current hashes; a revert to the approved content says "byte-identical" instead of "review what changed"; `rehash` stamps `lastApprovedHashes` too; agent-mode wording says the approval proceeds and the diff must be relayed. ADR-097 records the decision (and ADR-096 records rc.24's, which shipped without one).
+- Tests: `test/a1-reapproval-visibility.test.js` (8 pins, through the CLI).
+
 ## [2.2.0-rc.28] — 2026-12-16 — the test plan stops lying about NFRs and acceptance criteria: NFR tests trace to the NFR, every declared criterion has a test before the plan completes, and NFRs appear in the coverage the deploy gate reads (WORKPLAN-1215 C1 / FB-LAB-1209 D3, D4, D6) — canary
 
 Three defects from the five-lab study, all in the "validators check shape, not truth" class, each pinned by `test/c1-spec-truth.test.js`.
