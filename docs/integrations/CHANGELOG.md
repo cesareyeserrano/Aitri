@@ -18,6 +18,12 @@ A mixed upgrade (some additive, some breaking) is always `— breaking` — the 
 
 ---
 
+## v2.2.0-rc.26 — 2026-12-16 — `feature status --json` next actions are feature-scoped; verify summary skip label reworded (WORKPLAN-1215 D-batch text) — additive
+
+- `aitri feature status <name> [--json]`: `nextActions[].command` for the feature's own rungs now carries the feature prefix (`aitri feature complete <name> 3`); before, the snapshot built from the feature dir emitted root-shaped commands. Root `status --json` (Hub's polling surface) is unchanged. Project-level commands (`reconcile`, `resume`, `validate`) are not rewritten.
+- `verify-run` summary line: "N no marker detected" → "N not detected in runner output — name the test after its TC id, or pass --results". The artifact field `summary.skipped_no_marker` keeps its name (contract).
+- Templates/personas only (no contract): discovery wording (`the seed brief`), UX/build imperatives conditional on a visual layer, @aitri-trace no-build case, deploy "constraint ≠ debt", AGENTS.md parallel-branch merge guidance (M4b).
+
 ## v2.2.0-rc.25 — 2026-12-16 — `.aitri` gains `driftReapprovals[]` and `securityAuditReqHash`; `status --json` discovery entry gains `handoff`; `--flag=value` accepted everywhere (WORKPLAN-1215 D-batch logic) — additive
 
 - `.aitri#driftReapprovals` (`[{ phase, at }]`, one entry per phase, cap 50): first-class record of re-approvals after drift; a cascade that re-opens the phase removes its entry; `status`/`resume` read it, falling back to `events[]` `approved`+`afterDrift` for older projects.

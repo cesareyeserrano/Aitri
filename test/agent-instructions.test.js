@@ -75,6 +75,20 @@ describe('templates/AGENTS.md — verification discipline clauses', () => {
   });
 
   // ADR-069: the results file is hash-bound. This is the anti-laundering clause.
+  // MULTI-TEAM M4b (rc.26). Study `_multi-team-study-0804.md` R1/R3/R5: parallel branches each
+  // carrying `.aitri` state conflict on the root file, the verify verdict is stale at the merge
+  // join by definition, and root-scope bug/backlog appends collide on ids.
+  it('gives parallel-branch merge guidance: hand-resolve the root .aitri, re-verify at the merged HEAD, feature-scope the appends', () => {
+    assert.match(AGENTS, /Parallel branches that each carry `\.aitri` state/i);
+    assert.match(AGENTS, /ROOT `\.aitri` MAY conflict — only when both branches ran root-scope state-writing commands/i,
+      'R1 was retracted in the study: feature work alone does not touch the root file');
+    assert.match(AGENTS, /verify verdict is stale by definition/i, 'the merged HEAD is a commit nobody verified');
+    assert.match(AGENTS, /never resolve a `\.aitri` conflict with `--ours`\/`--theirs` blindly/i);
+    assert.match(AGENTS, /never with `rehash`, which here is the laundering path/i, 'drift after a merge is a fail-safe, not noise');
+    assert.match(AGENTS, /a fresh checkout cannot \(it has no baseline and auto-stamps one at HEAD\)/i, 'R4: reconcile shows the merge diff on one machine only');
+    assert.match(AGENTS, /add bugs and backlog items at FEATURE scope/i);
+  });
+
   it('forbids hand-writing or editing the results file', () => {
     assert.match(AGENTS, /do not hand-write or edit that file/i,
       'the one instruction that keeps 04_TEST_RESULTS.json evidence rather than narrative');

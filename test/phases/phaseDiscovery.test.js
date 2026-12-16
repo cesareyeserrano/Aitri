@@ -234,12 +234,13 @@ describe('Phase Discovery — elicitation protocol (DISCOVERY-DIALOGUE-0724)', (
     assert.match(b, /never fake resolutions or invent answers/, 'no invented answers');
   });
 
-  it('Resolutions section: chat dies, artifact survives — with IDEA.md precedence rule', () => {
+  it('Resolutions section: chat dies, artifact survives — with the seed-precedence rule (D2, rc.26: never the literal file name)', () => {
     const b = build();
     assert.match(b, /## Resolutions/, 'Resolutions section instructed');
     assert.match(b, /a resolution not recorded here never happened/i, 'the handoff rationale');
-    assert.match(b, /supersedes IDEA\.md/, 'precedence marker format');
-    assert.match(b, /NEVER edit IDEA\.md/, 'the seed is archived history');
+    assert.match(b, /supersedes the seed brief §X/, 'precedence marker format — the wording approve 1 accepts');
+    assert.doesNotMatch(b, /supersedes IDEA\.md §X/, 'the catch-22 line (lab 5) must not come back');
+    assert.match(b, /NEVER edit the seed file itself/, 'the seed is archived history');
   });
 
   it('Delivery Summary and Human Review surface the contradictions', () => {

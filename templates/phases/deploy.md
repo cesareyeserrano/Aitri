@@ -76,6 +76,7 @@
   uncovered                  → "functionally_present"
   not implemented at all     → "placeholder"
 → Do NOT default to production_ready. Let test results drive the level.
+→ A constraint the CLIENT imposed (e.g. "no styling", "no persistence", "CLI only") is a DECISION recorded in the requirements, not technical debt — do not log it in technical_debt and do not downgrade a covered FR to "partial" for honouring it (lab 2 shipped a conformant product as "partial" for exactly this). Debt is a simplification the TEAM chose that the requirements did not ask for.
 → "placeholder" is honest but BLOCKS the pipeline — it forces a real decision before shipping.
 
 ## CI/CD Verification
