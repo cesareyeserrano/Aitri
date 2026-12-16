@@ -1270,8 +1270,11 @@ describe('cmdApprove() — feature approve 4 advances ROOT reconcile baseline (P
         aitriVersion: '2.0.0-rc.1',
         approvedPhases: [1, 2, 3], completedPhases: [1, 2, 3, 4],
       }));
+      // D1 (rc.24): the root baseline advances only over files the feature's build report
+      // DECLARES — so bar declares the file its "work" commit below adds. An undeclared
+      // commit would hold the root baseline (pinned in test/approve-baseline-hold.test.js).
       writeFile(barDir, 'spec/04_BUILD_REPORT.json',
-        '{"files_created":[{"path":"b"}]}');
+        '{"files_created":["newfile.txt"]}');
       gitInit(rootDir);
       gitAddCommit(rootDir, 'initial both features');
 

@@ -98,7 +98,7 @@ For tests that genuinely cannot be automated (manual QA, external systems): `ait
 
 If `aitri status` reports `reconcile: pending` and the next-action is `aitri reconcile`:
 
-- Run `aitri reconcile` to classify the changes.
+- Run `aitri reconcile` to classify the changes. **`approve build` is not a shortcut:** it advances the baseline only over the files `04_BUILD_REPORT.json` declares; a committed file it does not declare holds the baseline and is named — classify it here. Commit the build before `approve 4`, or the build's own files read as drift at the next reconcile.
 - If the diff is refactor or already-registered bug fixes, **commit your fixes first** (including any edit `verify-run` forced), then run `aitri reconcile --resolve` (TTY-gated; requires tests passing, no blocking bugs, and a clean working tree — `--resolve` stamps the baseline at the current commit and rejects while behavioral files are uncommitted, or they re-trigger reconcile after you commit them).
 - If the diff contains functional behavior changes, route them through the pipeline: `aitri feature init <name>` or `aitri run-phase requirements` for a root-pipeline change.
 - **Detecting off-pipeline changes clears `verifyPassed` only when the verify verdict predates them.** A verdict is bound to the commit it certified; if that commit already contains the drifted files (you ran `verify-run` + `verify-complete` at the current HEAD, then `reconcile`), `reconcile` keeps it and says `verify verdict kept` — go straight to `--resolve`. If the verdict is older than the drift (or the project has no git binding), it is cleared and `--resolve`'s tests-passing gate genuinely requires a fresh `verify-run` + `verify-complete` over the current code. Either order works; you never need to re-verify code a verify already certified. The mirror also holds: `--resolve` reads the verdict's commit, so if any behavioral commit landed after the seal (or the seal ran over uncommitted edits) it refuses and names the order — commit, `verify-run`, `verify-complete`, resolve.
@@ -166,7 +166,7 @@ Features are independent sub-pipelines under `{{FEATURES_DIR}}/<name>/`. Each ha
   - Backlog: `aitri feature backlog <name> <add|list|show|note|update|done> ...` — the feature's own `BACKLOG.json`.
   - Cancelling a feature: `aitri feature discard <name>` (TTY-gated — a human confirms). Prefer it over `rm -rf features/<name>/`: if the feature reached the build phase it contributed code to the SHARED codebase (`lib/`, `tests/` outside the feature dir), and discard SURFACES those files so you can revert them via git. Deleting the dir alone leaves that code orphaned and live. Aitri never auto-reverts the code — that is git's job.
 - Always follow the PIPELINE INSTRUCTION at the end of each feature command — it emits the correctly scoped next-action with the right prefix.
-- Approving feature Phase 4 advances both the feature's reconcile baseline AND the root project's baseline (rc.1+). You should not need to manually `aitri reconcile` on the root after a clean feature completion.
+- Approving feature Phase 4 advances both the feature's reconcile baseline AND the root project's baseline (rc.1+) — **over the files the feature's `04_BUILD_REPORT.json` declares.** A committed file the report does not declare holds the baseline (feature or root) and is named at approve time; declare every file the build touched, and commit the build before approving. You should not need to manually `aitri reconcile` on the root after a clean feature completion.
 
 ---
 

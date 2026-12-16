@@ -24,7 +24,7 @@
 > Running `aitri reconcile` again will only re-display this briefing; it never
 > advances the baseline. After classifying every file below, close the cycle by:
 > - `aitri reconcile --resolve` — for refactor / already-registered changes (advances the baseline), **or**
-> - routing any `fr-change` / `new-feature` through the pipeline (re-approving build advances the baseline automatically).
+> - routing any `fr-change` / `new-feature` through the pipeline (re-approving build advances the baseline over the files the new build report declares; a committed file no report declares holds it).
 > Until you do one of those, `status`/`resume` will keep reporting these changes.
 
 ---
@@ -106,8 +106,8 @@ Do not make assumptions about intent — ask.
 
 After executing the proposed commands in Step 3, the warning in `aitri status` clears automatically in two cases:
 
-- **Pipeline re-run path:** for any `fr-change` or `new-feature`, re-approving Phase 4 at the end of the re-run advances the baseline. No extra action needed — this happens automatically as part of `aitri approve build`.
-- **Maintenance path:** if every entry is `refactor` or `bug-fix` that has been registered *and* verified in `BUGS.json`, the pipeline did not need spec changes. Run:
+- **Pipeline re-run path:** for any `fr-change` or `new-feature`, re-approving Phase 4 at the end of the re-run advances the baseline **over the files the new `04_BUILD_REPORT.json` declares**. A committed file the report does not declare holds the baseline and is named at approve time — declare every file the route touched, or close it through the maintenance path below.
+- **Maintenance path:** if every entry is `refactor`, a `bug-fix` that has been registered *and* verified in `BUGS.json`, or a file already declared in the approved `04_BUILD_REPORT.json` (committed after `approve build`), the pipeline did not need spec changes. Run:
 
   ```
   # 1. Commit every fix first. --resolve stamps the baseline at HEAD and

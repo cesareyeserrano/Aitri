@@ -939,44 +939,29 @@ describe('cmdReconcile() --init — brownfield baseline escape hatch', () => {
 
 });
 
-// ── cascade clears reconcileState ────────────────────────────────────────────
+// ── cascade KEEPS the reconcile baseline (rc.24, WORKPLAN-1215 D1) ───────────
+// The baseline is a fact about the CODE (last sealed commit), not about the artifact
+// chain. Deleting it on cascade gave the next `approve 4` nothing to compare against,
+// so every re-derivation stamped HEAD unconditionally and laundered pending drift.
 
-describe('cascadeInvalidate() — clears reconcileState when build is downstream', () => {
-  it('deletes reconcileState when cascade reaches phase 4', () => {
-    const config = {
-      approvedPhases:  [1, 2, 3, 4],
-      completedPhases: [1, 2, 3, 4],
-      artifactHashes:  {},
-      verifyPassed:    true,
-      reconcileState:  { baseRef: 'abc123', method: 'git', status: 'resolved' },
-    };
-    cascadeInvalidate(config, 1); // requirements cascade includes 4
-    assert.ok(!config.reconcileState, 'reconcileState must be cleared');
+describe('cascadeInvalidate() — keeps reconcileState when build is downstream (rc.24)', () => {
+  const mk = () => ({
+    approvedPhases:  [1, 2, 3, 4, 5],
+    completedPhases: [1, 2, 3, 4, 5],
+    artifactHashes:  {},
+    verifyPassed:    true,
+    verifySummary:   { total: 1 },
+    reconcileState:  { baseRef: 'abc123', method: 'git', status: 'pending', pendingFiles: ['src/x.js'] },
   });
-
-  it('keeps reconcileState when cascade does not reach phase 4', () => {
-    const config = {
-      approvedPhases:  [1, 2, 3, 4],
-      completedPhases: [1, 2, 3, 4],
-      artifactHashes:  {},
-      reconcileState:  { baseRef: 'abc123', method: 'git', status: 'resolved' },
-    };
-    cascadeInvalidate(config, 3); // tests cascade: only [4, 5]
-    // phase 4 IS downstream of 3, so reconcileState should be cleared
-    assert.ok(!config.reconcileState, 'reconcileState must be cleared when 4 is downstream');
-  });
-
-  it('keeps reconcileState when only phase 5 is cascaded', () => {
-    const config = {
-      approvedPhases:  [1, 2, 3, 4, 5],
-      completedPhases: [1, 2, 3, 4, 5],
-      artifactHashes:  {},
-      reconcileState:  { baseRef: 'abc123', method: 'git', status: 'resolved' },
-    };
-    cascadeInvalidate(config, 4); // build cascade: only [5]
-    // phase 4 is NOT downstream of itself, phase 5 is — reconcileState should stay
-    assert.ok(!config.reconcileState, 'reconcileState must be cleared because 5 is downstream and 4-or-5 check triggers');
-  });
+  for (const [from, label] of [[1, 'requirements'], [3, 'tests'], [4, 'build']]) {
+    it(`cascade from ${label} resets verify state but keeps the baseline, status and pending set`, () => {
+      const config = mk();
+      cascadeInvalidate(config, from);
+      assert.equal(config.verifyPassed, false, 'verify state still resets');
+      assert.equal(config.verifySummary, undefined);
+      assert.deepEqual(config.reconcileState, mk().reconcileState, 'baseline untouched — approve 4 compares against it');
+    });
+  }
 });
 
 // ── R3-15: git baseRef must never be shell-interpreted ───────────────────────────

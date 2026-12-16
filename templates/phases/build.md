@@ -131,6 +131,7 @@ You MUST verify ALL of the following before calling aitri {{SCOPE_VERB}}complete
   [ ] Tests pass — no failures, no skipped tests (use test_runner from manifest)
   [ ] technical_debt in manifest is complete — every simplification is declared
   [ ] All files listed in files_created exist on disk
+  [ ] Every file the build created or modified is listed in files_created / files_modified / test_files — a committed file no build report declares holds the reconcile baseline at approve
   [ ] No TODO/FIXME/PLACEHOLDER comments remain in production code
   [ ] When the project uses env-based config: .env.example includes all required environment variables (skip if none — or record its absence in technical_debt)
 
@@ -310,6 +311,7 @@ Before you report this build complete, if your environment supports independent 
 
 ## Human Review — Before approving phase 4
   [ ] All files listed in files_created exist on disk
+  [ ] The inverse too: every file the build touched is listed — approving seals the DECLARED files; an undeclared committed file is named at approve and holds the baseline
   [ ] technical_debt is complete — every simplification named, no generic entries like "none" or "n/a"
   [ ] No TODO/FIXME/PLACEHOLDER in production code
   [ ] .env.example covers all environment_variables listed in manifest

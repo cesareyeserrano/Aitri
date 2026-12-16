@@ -1776,6 +1776,9 @@ describe('detectUncountedChanges()', () => {
     try {
       saveConfig(dir, {
         projectName: 'p', artifactsDir: 'spec',
+        // rc.24: the reconcile rungs emit only while phase 4 is approved (a baseline
+        // without an approved build is a mid-rebuild state since the cascade keeps it)
+        approvedPhases: [1, 2, 3, 4], completedPhases: [1, 2, 3, 4],
         reconcileState: { status: 'pending', baseRef: 'abc1234', method: 'git' },
       });
       const pl = buildPipelineEntry(dir, 'root');
@@ -1790,6 +1793,9 @@ describe('detectUncountedChanges()', () => {
     try {
       saveConfig(dir, {
         projectName: 'p', artifactsDir: 'spec',
+        // rc.24: the reconcile rungs emit only while phase 4 is approved (a baseline
+        // without an approved build is a mid-rebuild state since the cascade keeps it)
+        approvedPhases: [1, 2, 3, 4], completedPhases: [1, 2, 3, 4],
         reconcileState: { status: 'resolved', baseRef: new Date().toISOString(), method: 'mtime' },
       });
       const pl = buildPipelineEntry(dir, 'root');
@@ -1816,6 +1822,9 @@ describe('detectUncountedChanges()', () => {
 
       saveConfig(dir, {
         projectName: 'p', artifactsDir: 'spec',
+        // rc.24: the reconcile rungs emit only while phase 4 is approved (a baseline
+        // without an approved build is a mid-rebuild state since the cascade keeps it)
+        approvedPhases: [1, 2, 3, 4], completedPhases: [1, 2, 3, 4],
         reconcileState: { status: 'resolved', baseRef: baseSha, method: 'git' },
       });
       const pl = buildPipelineEntry(dir, 'root');
@@ -1836,6 +1845,9 @@ describe('detectUncountedChanges()', () => {
 
       saveConfig(dir, {
         projectName: 'p', artifactsDir: 'spec',
+        // rc.24: the reconcile rungs emit only while phase 4 is approved (a baseline
+        // without an approved build is a mid-rebuild state since the cascade keeps it)
+        approvedPhases: [1, 2, 3, 4], completedPhases: [1, 2, 3, 4],
         reconcileState: { status: 'resolved', baseRef: baseSha, method: 'git' },
       });
       const pl = buildPipelineEntry(dir, 'root');
@@ -1849,6 +1861,9 @@ describe('detectUncountedChanges()', () => {
       // No git repo — execSync git diff will throw
       saveConfig(dir, {
         projectName: 'p', artifactsDir: 'spec',
+        // rc.24: the reconcile rungs emit only while phase 4 is approved (a baseline
+        // without an approved build is a mid-rebuild state since the cascade keeps it)
+        approvedPhases: [1, 2, 3, 4], completedPhases: [1, 2, 3, 4],
         reconcileState: { status: 'resolved', baseRef: 'deadbeef', method: 'git' },
       });
       const pl = buildPipelineEntry(dir, 'root');
@@ -1878,6 +1893,9 @@ describe('detectUncountedChanges()', () => {
 
       saveConfig(dir, {
         projectName: 'p', artifactsDir: 'spec',
+        // rc.24: the reconcile rungs emit only while phase 4 is approved (a baseline
+        // without an approved build is a mid-rebuild state since the cascade keeps it)
+        approvedPhases: [1, 2, 3, 4], completedPhases: [1, 2, 3, 4],
         reconcileState: { status: 'resolved', baseRef: baseSha, method: 'git' },
       });
       const pl = buildPipelineEntry(dir, 'root');
@@ -1902,6 +1920,9 @@ describe('detectUncountedChanges()', () => {
 
       saveConfig(dir, {
         projectName: 'p', artifactsDir: 'spec',
+        // rc.24: the reconcile rungs emit only while phase 4 is approved (a baseline
+        // without an approved build is a mid-rebuild state since the cascade keeps it)
+        approvedPhases: [1, 2, 3, 4], completedPhases: [1, 2, 3, 4],
         reconcileState: { status: 'resolved', baseRef: baseSha, method: 'git' },
       });
       const pl = buildPipelineEntry(dir, 'root');
@@ -1932,6 +1953,9 @@ describe('detectUncountedChanges()', () => {
 
       saveConfig(dir, {
         projectName: 'p', artifactsDir: 'spec',
+        // rc.24: the reconcile rungs emit only while phase 4 is approved (a baseline
+        // without an approved build is a mid-rebuild state since the cascade keeps it)
+        approvedPhases: [1, 2, 3, 4], completedPhases: [1, 2, 3, 4],
         reconcileState: { status: 'resolved', baseRef: baseSha, method: 'git' },
       });
       const pl = buildPipelineEntry(dir, 'root');
@@ -1956,6 +1980,9 @@ describe('snapshot.reconcile integration', () => {
 
       saveConfig(dir, {
         projectName: 'p', artifactsDir: 'spec',
+        // rc.24: the reconcile rungs emit only while phase 4 is approved (a baseline
+        // without an approved build is a mid-rebuild state since the cascade keeps it)
+        approvedPhases: [1, 2, 3, 4], completedPhases: [1, 2, 3, 4],
         reconcileState: { status: 'resolved', baseRef: baseSha, method: 'git' },
       });
       const snap = buildProjectSnapshot(dir);
@@ -1971,6 +1998,9 @@ describe('snapshot.reconcile integration', () => {
     try {
       saveConfig(dir, {
         projectName: 'p', artifactsDir: 'spec',
+        // rc.24: the reconcile rungs emit only while phase 4 is approved (a baseline
+        // without an approved build is a mid-rebuild state since the cascade keeps it)
+        approvedPhases: [1, 2, 3, 4], completedPhases: [1, 2, 3, 4],
         reconcileState: { status: 'pending', baseRef: 'abc', method: 'git' },
       });
       const snap = buildProjectSnapshot(dir);
@@ -1988,6 +2018,9 @@ describe('snapshot.reconcile integration', () => {
     try {
       saveConfig(dir, {
         projectName: 'p', artifactsDir: 'spec',
+        // rc.24: the reconcile rungs emit only while phase 4 is approved (a baseline
+        // without an approved build is a mid-rebuild state since the cascade keeps it)
+        approvedPhases: [1, 2, 3, 4], completedPhases: [1, 2, 3, 4],
         reconcileState: { status: 'pending', baseRef: 'abc', method: 'git' },
       });
       const snap = buildProjectSnapshot(dir);
@@ -2012,6 +2045,9 @@ describe('snapshot.reconcile integration', () => {
 
       saveConfig(dir, {
         projectName: 'p', artifactsDir: 'spec',
+        // rc.24: the reconcile rungs emit only while phase 4 is approved (a baseline
+        // without an approved build is a mid-rebuild state since the cascade keeps it)
+        approvedPhases: [1, 2, 3, 4], completedPhases: [1, 2, 3, 4],
         reconcileState: { status: 'resolved', baseRef: baseSha, method: 'git' },
       });
       const snap = buildProjectSnapshot(dir);
@@ -2026,6 +2062,9 @@ describe('snapshot.reconcile integration', () => {
     try {
       saveConfig(dir, {
         projectName: 'p', artifactsDir: 'spec',
+        // rc.24: the reconcile rungs emit only while phase 4 is approved (a baseline
+        // without an approved build is a mid-rebuild state since the cascade keeps it)
+        approvedPhases: [1, 2, 3, 4], completedPhases: [1, 2, 3, 4],
         reconcileState: { status: 'pending', baseRef: 'abc', method: 'git' },
       });
       writeJsonSpec(dir, 'BUGS.json', {

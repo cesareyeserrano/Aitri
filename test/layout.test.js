@@ -116,6 +116,14 @@ describe('isAitriStatePath (reconcile-patterns.js)', () => {
       'prefix match must not swallow sibling dirs that merely start with the container name');
   });
 
+  it('isFeaturePipelineArtifact treats every .aitri* file under a feature dir as state (rc.24, D1)', () => {
+    assert.equal(isFeaturePipelineArtifact('features/pay/.aitri'), true);
+    assert.equal(isFeaturePipelineArtifact('features/pay/.aitri.local'), true, 'per-machine state is not project code');
+    assert.equal(isFeaturePipelineArtifact('features/pay/.aitri.lock'), true);
+    assert.equal(isFeaturePipelineArtifact('aitri/features/pay/.aitri.local', 'aitri'), true);
+    assert.equal(isFeaturePipelineArtifact('features/pay/src/a.js'), false, 'feature code stays behavioral');
+  });
+
   it('isFeaturePipelineArtifact accepts a layoutRoot', () => {
     assert.equal(isFeaturePipelineArtifact('features/pay/spec/x.json'), true);
     assert.equal(isFeaturePipelineArtifact('aitri/features/pay/spec/x.json'), false,

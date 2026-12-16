@@ -18,6 +18,15 @@ A mixed upgrade (some additive, some breaking) is always `— breaking` — the 
 
 ---
 
+## v2.2.0-rc.24 — 2026-12-16 — `approve 4` holds the reconcile baseline over committed files the build report does not declare; `approved` event gains `baselineHeld` (WORKPLAN-1215 D1 / FB-LAB-1209) — additive
+
+- `.aitri.local#reconcileState` (per-machine): no shape change. **Semantic:** `approve 4` no longer stamps `resolved @ HEAD` unconditionally — it leaves the object untouched when a committed behavioral file since `baseRef` is not declared in `04_BUILD_REPORT.json`. A consumer that watched the baseline jump to HEAD at every build approval will now see it stay put (and `status: "pending"` + `pendingFiles` survive) until `reconcile --resolve` or a pipeline route. Fresh-clone / first-approval behaviour unchanged.
+- `events[]`: the `approved` event for phase 4 MAY carry `baselineHeld` / `baselineUnreachable` (own baseline) and `rootBaselineHeld` / `rootBaselineUnreachable` (root baseline on a feature approve). Optional, additive.
+- **`cascadeInvalidate` no longer deletes `reconcileState`** (was the sixth wiped field, SCHEMA.md "Cascade invalidation"). The five verify fields still go. A reader that inferred "build approved" from the baseline's presence must read `approvedPhases`.
+- Declared paths are read up to the first ` (` / ` —` (real reports annotate: `"src/x.css (FR-801 …)"`). The declaration set is the union of every pipeline's `04_BUILD_REPORT.json` (root + features) **whose report file changed since the baseline being judged** — a report the baseline already sealed does not count, the approving one included. mtime (non-git) baselines: stamp stays unconditional.
+- `status --json#nextActions`: the root `aitri reconcile` / `aitri reconcile --resolve` rungs are emitted only while phase 4 is approved (they were unreachable mid-rebuild before rc.24 because the cascade deleted the state).
+- `lib/reconcile-patterns.js#isFeaturePipelineArtifact`: `features/<n>/.aitri.local` / `.aitri.lock` / `.aitri.bak` now classify as Aitri state (they matched only `.aitri` and `.aitri/` before). Readers that re-implement the filter should mirror it: an off-pipeline file count can only go DOWN.
+
 ## v2.2.0-rc.23 — 2026-09-28 — `.aitri` gains `frContentSnapshots` (per-phase, per-FR content hash) so a re-derivation can name a MODIFIED FR (FB-SCOPE-CHANGE-0914 Cause C) — additive
 
 **New optional shared field** `frContentSnapshots: { "<phase>": { "<FR-id>": "<16-hex>" } }`, written
