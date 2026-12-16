@@ -6,6 +6,15 @@
 
 ---
 
+## [2.2.0-rc.27] — 2026-12-16 — the test-plan projection every briefing receives forwards what builder and reviewer act on; every briefing says what it weighs (WORKPLAN-1215 DV / FB-LAB-1209 P1-1, July D-2) — canary
+
+The five-lab report blamed the token cost on the five on-disk rule copies; a copy costs tokens once. What enters context every turn is the briefing — and the briefings were ALREADY projections: `run-phase` applies the producer's `extractContext` to every consumed input (requirements → `extractRequirements`, test plan → `extractTestIndex`, since UPLAN-0703 C1), so neither the builder nor the reviewer ever received the raw 72 KB / 63 KB files. The first cut of this slice projected the review inputs a second time and measured its "win" against the disk file; the adversarial pass caught it (the review briefing had grown by 270 bytes). What ships is the real projection, fixed:
+- **`extractTestIndex` forwards `frs`, `automation`, `manual_reason`, `downgraded_from`, `stub`** — fields `03_TEST_CASES.json` carries for exactly these readers (ARTIFACTS.md) that never reached them: a TC authored with `frs[]` arrived at the builder with no FR mapping at all; a `manual` TC arrived without its mark, so the builder could try to automate it; the reviewer could not tell a justified manual test from skipped automation nor see an automation downgrade or an adoption stub. Optional, omitted when absent — the projection does not grow for plans without them. `priority` stays (the reviewer's FAIL criterion names "critical TC"); steps/preconditions/test_data/notes stay out (QA-internal).
+- **Build briefing lock** — `id (FRs)` without the title the Test Specs block already carries (the one duplication left after C8); a multi-FR TC rendered `(undefined)` before and now lists every FR.
+- **One size line** — every `run-phase` prints `[aitri] briefing: N KB — inputs as injected: …` on stderr, so the operator sees what weighs the briefing. Measured: on a small fixture the build briefing is 34 KB with 3 KB of inputs — the template + persona text is ~31 KB of every build briefing; on a 59-TC real plan the artifacts dominate. Both levers are now visible; neither is cut here (template layering is a study with a measured trigger; scope is Track A).
+- Doctrine recorded where it was wrong: the builder implements from given/when/then, not from `steps` (FLOW_INVARIANTS.md already said so); design and UX are never truncated for anyone.
+- Tests: `test/dv-briefing-projection.test.js` composes the REAL flow (`extractContext` → `buildBriefing`) — the earlier cut's tests had pinned a path production never takes.
+
 ## [2.2.0-rc.26] — 2026-12-16 — the lab defects that lived in text: templates stop dictating what the gates reject, imperatives become conditional, CLI text tells the truth, and agents learn how to merge parallel branches (WORKPLAN-1215 D-batch text / FB-LAB-1209, MULTI-TEAM M4b) — canary
 
 The prompts/text half of the lab batch. Each row pinned by `test/d-batch-text.test.js` (M4b in `test/agent-instructions.test.js`).

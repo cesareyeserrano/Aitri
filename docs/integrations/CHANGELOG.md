@@ -18,6 +18,11 @@ A mixed upgrade (some additive, some breaking) is always `— breaking` — the 
 
 ---
 
+## v2.2.0-rc.27 — 2026-12-16 — the consumer-facing `03_TEST_CASES` projection forwards `frs`/`automation`/`manual_reason`/`downgraded_from`/`stub`; `run-phase` prints a size line (WORKPLAN-1215 DV) — additive
+
+- No artifact or `.aitri` contract changes. Briefing TEXT only: `extractTestIndex` (the projection run-phase hands phases 4/5/review) now carries the optional TC fields above when present; the build briefing's Test Authorship Lock lists `id (FR[, FR…])` without the title. `reconcile`'s own compact projection is unchanged.
+- `run-phase <phase>` prints one stderr line: `[aitri] briefing: N KB — inputs as injected: <artifact> N KB, …`. Informational.
+
 ## v2.2.0-rc.26 — 2026-12-16 — `feature status --json` next actions are feature-scoped; verify summary skip label reworded (WORKPLAN-1215 D-batch text) — additive
 
 - `aitri feature status <name> [--json]`: `nextActions[].command` for the feature's own rungs now carries the feature prefix (`aitri feature complete <name> 3`); before, the snapshot built from the feature dir emitted root-shaped commands. Root `status --json` (Hub's polling surface) is unchanged. Project-level commands (`reconcile`, `resume`, `validate`) are not rewritten.
