@@ -18,6 +18,13 @@ A mixed upgrade (some additive, some breaking) is always `— breaking` — the 
 
 ---
 
+## v2.2.0-rc.30 — 2026-12-16 — `reapprovalPending[p].cause`, `approved` event `via: "reconfirm"`, `status --json` phase `identicalToLastApproved`; `complete 5` / `approve 5` gate on `verifyPassed` (WORKPLAN-1215 A2) — additive
+
+- `.aitri#reapprovalPending[<phase>]` gains optional `cause: "edit" | "cascade" | "rederive"` — `"cascade"` marks a cascade-reset artifact completed with content that differs from its last approved version with no re-derivation since the cascade; `"rederive"` is left by `run-phase` on a re-derivation of a previously approved phase (`newHash: null`) and means "expected to differ" — NOT a pending re-approval of an edit. Readers that only test presence must now read `cause` to tell the two apart (a presence-only badge would flag every sanctioned re-derivation). ADR-097's "cleared by a `run-phase` re-derivation" becomes "replaced by the `rederive` marker when a last-approved hash exists".
+- `approved` event: new optional `via: "reconfirm"` when the approved artifact was byte-identical to its last approval after an upstream change. Never combined with `afterDrift` / `afterEdit`. Not recorded in `driftReapprovals` (it is not a drift).
+- `status --json` → each `pipelines[].phases[]` entry gains `identicalToLastApproved: boolean` (false when no `lastApprovedHashes` entry exists — never a false positive).
+- Gate semantics (no shape change): `complete 5` and `approve 5` now refuse when `verifyPassed !== true`, exactly as `run-phase 5` did. A consumer that drives the CLI through the amend route must run `verify-run` + `verify-complete` before completing/approving phase 5. `complete 5 --check` is exempt.
+
 ## v2.2.0-rc.29 — 2026-12-16 — `.aitri` gains `reapprovalPending` and `lastApprovedHashes` (WORKPLAN-1215 A1) — additive
 
 - `.aitri#reapprovalPending` (`{ "<phase>": { at, prevHash, newHash } }`): written by `complete` when an approved artifact was edited in place and re-completed; consumed by `approve` (shows the diff), cleared by `approve`, `run-phase` of that phase, and the cascade for downstream phases.

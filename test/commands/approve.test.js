@@ -1357,7 +1357,7 @@ describe('cmdApprove() â€” upstream ordering gate + honest completion message (Â
     try {
       writeFile(dir, 'spec/05_TRACEABILITY.json', '{"overall_status":"compliant","requirement_compliance":[]}');
       // Upstream of deploy (1,2,4) approved so the ordering gate passes â€” but phase 3 is NOT approved.
-      writeFile(dir, '.aitri', minimalConfig({ completedPhases: [5], approvedPhases: [1, 2, 4] }));
+      writeFile(dir, '.aitri', minimalConfig({ completedPhases: [5], approvedPhases: [1, 2, 4], verifyPassed: true }));
       const out = captureAll(() => cmdApprove({ dir, args: ['deploy'], err: noopErr }));
       assert.ok(!/All 5 phases complete/.test(out), 'must not falsely celebrate a half-approved pipeline');
       assert.ok(/pipeline is NOT complete/.test(out) && /\b3\b/.test(out), 'must name the unapproved phase (3)');
@@ -1368,7 +1368,7 @@ describe('cmdApprove() â€” upstream ordering gate + honest completion message (Â
     const dir = tmpDir();
     try {
       writeFile(dir, 'spec/05_TRACEABILITY.json', '{"overall_status":"compliant","requirement_compliance":[]}');
-      writeFile(dir, '.aitri', minimalConfig({ completedPhases: [5], approvedPhases: [1, 2, 3, 4] }));
+      writeFile(dir, '.aitri', minimalConfig({ completedPhases: [5], approvedPhases: [1, 2, 3, 4], verifyPassed: true }));
       const out = captureAll(() => cmdApprove({ dir, args: ['deploy'], err: noopErr }));
       assert.ok(/All 5 phases complete and approved/.test(out), 'genuine completion must celebrate');
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }

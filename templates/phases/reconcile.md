@@ -89,8 +89,9 @@ For each file, determine:
 For every non-`refactor` entry, propose the exact command:
 
 - `new-feature` → `aitri feature init <descriptive-name>`
-- `fr-change` → `aitri run-phase requirements --feedback "<what changed and why>"`
-  *(re-approving requirements will cascade and invalidate architecture, tests, and build)*
+- `fr-change` → two sanctioned routes, same gates (re-approving requirements cascades and invalidates ux, architecture, tests, build and deploy either way):
+  - *re-derive* — `aitri run-phase requirements --feedback "<what changed and why>"` when the change needs new design/test/build content;
+  - *amend in place* — when the code change is a correction the spec must simply follow (a renamed label, a corrected rule, a changed literal): edit EVERY spec occurrence by hand (01_REQUIREMENTS.json, 01_UX_SPEC.md, 03_TEST_CASES.json — grep the old wording; name each file:line you changed), then `aitri complete 1` → `aitri approve 1` and `complete` + `approve` each reset phase in order. `complete` names the artifacts that came back byte-identical; `approve` shows the diff of what changed and the FR delta for what did not. Then `verify-run` + `verify-complete` at HEAD (`complete 5` / `approve 5` refuse without it). Neither route skips verification or the spec amendment.
 - `bug-fix` → `aitri bug add --title "<title>" --severity <critical|high|medium|low> --fr <FR-XXX>`
 - `undetermined` → describe exactly what information is needed to classify
 

@@ -172,7 +172,12 @@ describe('(3) run-phase re-derivation clears the marker', () => {
       fs.writeFileSync(path.join(dir, 'spec', '02_SYSTEM_DESIGN.md'), DESIGN + '\n## Addendum\nre-derived.\n');   // genuine re-do
       r = cli(dir, 'run-phase', 'architecture');
       assert.equal(r.status, 0, r.out.slice(-500));
-      assert.equal(loadConfig(dir).reapprovalPending, undefined, 're-deriving supersedes the in-place-edit marker');
+      // rc.30: the in-place-edit marker is superseded by a `rederive` one (the phase had a last
+      // approved hash), so `complete`/`approve` tell a sanctioned re-derivation from a hand edit.
+      const m = loadConfig(dir).reapprovalPending?.['2'];
+      assert.equal(m?.cause, 'rederive', 're-deriving supersedes the in-place-edit marker with a rederive marker');
+      assert.equal(m.prevHash, hashArtifact(DESIGN));
+      assert.equal(m.newHash, null);
     } finally { cleanup(dir); }
   });
 });

@@ -1,6 +1,6 @@
 # `aitri status --json` — Machine-Readable Project Snapshot
 
-**Aitri version:** v2.2.0-rc.29+
+**Aitri version:** v2.2.0-rc.30+
 **Stability:** Additive-only. Legacy fields (used by Hub pre-v0.1.77) preserved indefinitely.
 **Scope:** Single-machine CLI consumers. For remote (GitHub-URL) consumers, use `.aitri` + `spec/` directly per [SCHEMA.md](./SCHEMA.md) / [ARTIFACTS.md](./ARTIFACTS.md).
 
@@ -105,6 +105,13 @@ Root pipeline phase list. One entry per phase, plus a synthetic `"verify"` entry
   "exists": true,
   "status": "not_started | in_progress | completed | approved",
   "drift": false,
+  // identicalToLastApproved (additive, v2.2.0-rc.30+, WORKPLAN-1215 A2): the on-disk artifact
+  // hashes equal to .aitri#lastApprovedHashes[phase]. TRUE for every healthy approved, unchanged
+  // phase too — it is meaningful only together with `cascadePending` / `status !== "approved"`,
+  // where it marks a cascade-reset phase that came back byte-identical (the ladder proposes
+  // `complete`, approve shows the FR delta). false when no last-approved hash exists (phase
+  // approved before rc.29 / never) — never a false "identical".
+  "identicalToLastApproved": false,
   "handoff": "ready | blocked"          // v2.2.0-rc.25+, additive: ONLY on the `discovery` optional entry while it exists and is not approved — the `Handoff decision` parsed from 00_DISCOVERY.md. `blocked` makes the top next action "re-validate discovery (waiting on the client)" instead of Phase 1
 }
 ```

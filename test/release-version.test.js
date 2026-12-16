@@ -37,7 +37,7 @@ function seedProject(dir, traceExtra, { approved = [1, 2, 3, 4] } = {}) {
   fs.mkdirSync(path.join(dir, 'spec'), { recursive: true });
   fs.writeFileSync(path.join(dir, '.aitri'), JSON.stringify({
     projectName: 'p', artifactsDir: 'spec',
-    completedPhases: [5], approvedPhases: approved,
+    completedPhases: [5], approvedPhases: approved, verifyPassed: true,
   }));
   fs.writeFileSync(path.join(dir, 'spec/05_TRACEABILITY.json'), traceability(traceExtra));
 }
