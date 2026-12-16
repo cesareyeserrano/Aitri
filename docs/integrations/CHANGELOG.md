@@ -18,6 +18,12 @@ A mixed upgrade (some additive, some breaking) is always `— breaking` — the 
 
 ---
 
+## v2.2.0-rc.28 — 2026-12-16 — `fr_coverage` gains NFR entries; `complete 3` blocks on an acceptance criterion no TC references; NFR-targeted TCs need no story/AC (WORKPLAN-1215 C1) — additive
+
+- `04_TEST_RESULTS.json#fr_coverage[]`: `verify-run` (and the `tc verify` recompute) emit one entry per FR **and one per NFR that at least one TC targets** (`fr_id: "NFR-001"`). Same entry shape. A reader that joins on `functional_requirements` is unaffected; a reader that counts entries as "FRs" now counts targeted NFRs too. `verify-complete`'s MUST gate still reads MUST **FRs** only; Phase 5's claim-vs-evidence join is explicitly FR-only; the MUST-NFR line stays advisory.
+- `03_TEST_CASES.json` gate (`complete 3`): (a) a TC whose target (`requirement_id`/every `frs[]`) is an NFR is exempt from `user_story_id`/`ac_id`; (b) when Phase 1 declares structured AC ids, every declared id must be referenced by ≥1 TC — the same predicate `verify-complete` reports as `untested` in `ac_coverage` (`lib/requirements.js#untestedAcIds`, shared). A sealed plan with an unreferenced AC now blocks at `complete 3` on re-run (observed in 4 canary features sealed before the rc.49 AC gate); `adopt --upgrade` reports phase 3 as invalidated by gate evolution for them.
+- `ac_coverage[].status`: `untested` is now computed by that shared predicate; a criterion a TC references whose test did not run reads `uncovered` (unchanged meaning, one source).
+
 ## v2.2.0-rc.27 — 2026-12-16 — the consumer-facing `03_TEST_CASES` projection forwards `frs`/`automation`/`manual_reason`/`downgraded_from`/`stub`; `run-phase` prints a size line (WORKPLAN-1215 DV) — additive
 
 - No artifact or `.aitri` contract changes. Briefing TEXT only: `extractTestIndex` (the projection run-phase hands phases 4/5/review) now carries the optional TC fields above when present; the build briefing's Test Authorship Lock lists `id (FR[, FR…])` without the title. `reconcile`'s own compact projection is unchanged.

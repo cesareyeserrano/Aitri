@@ -65,16 +65,17 @@ Schema:
 ## Hard gates — `aitri {{SCOPE_VERB}}complete{{SCOPE_ARG}} 3` REJECTS the artifact without these
 Scan this before writing. These are mechanical (validated by exit code, not advisory). The sections below explain the *why*; this is the *what*:
 - `test_plan` object present (strategy, coverage_goal, test_types).
-- Every test case carries ALL of: `id`, `requirement_id` (or `frs[]`), `user_story_id`, `ac_id`, `type`, `scenario`, `given`, `when`, `then`, `expected_result`.
+- Every test case carries ALL of: `id`, `requirement_id` (or `frs[]`), `type`, `scenario`, `given`, `when`, `then`, `expected_result` — plus `user_story_id` and `ac_id` when its target is an FR (a TC that targets an NFR carries neither: NFRs have no stories).
 - `type` is EXACTLY one of `unit` | `integration` | `e2e` — no `ui`, `performance`, `security`, etc. (security/UX are expressed via `requirement_id` + the type-coverage rules below, not the `type` enum).
 - `scenario` is EXACTLY one of `happy_path` | `edge_case` | `negative`.
 - **TC id suffix ↔ scenario** (there is NO `n` suffix): `happy_path` → id ends in `h`; `negative` → id ends in `f`; `edge_case` → id ends in `e`.
 - Each `requirement_id`/`frs[]` target has **≥3 test cases**, including **≥1 `happy_path` (id …h)** and **≥1 `negative` (id …f)**.
 - **≥2 critical-flow test cases.** If the surface has a UI (any FR of type `ux`/`visual`/`audio`), these must be `type: "e2e"`. If it is **backend-only** (no UX/visual/audio FR), API-level `type: "integration"` tests count as critical-flow coverage — label them `integration` (do NOT mislabel them `e2e` to clear the gate).
 - `requirement_id` is a single id — never comma-separated (use `frs: [...]` for multi-FR).
-- `requirement_id`/`frs[]` and `user_story_id` reference real ids in `01_REQUIREMENTS.json`.
+- `requirement_id`/`frs[]` and `user_story_id` reference real ids in `01_REQUIREMENTS.json`. A TC whose target is an **NFR** carries no `user_story_id`/`ac_id` (NFRs have no stories — never link an NFR test to an unrelated story to satisfy the gate; `complete 3` exempts NFR-targeted TCs).
+- When Phase 1 declares structured acceptance criteria, **every declared `ac_id` must be referenced by at least one TC** — `complete 3` blocks on an unreferenced criterion (the same ids `verify-complete` would later report as `untested`).
 - `expected_result` is specific — not `"works"`, `"passes"`, `"is correct"`.
-- `ac_id`: required **only when** `01_REQUIREMENTS.json` provides structured acceptance criteria — i.e. `user_stories[].acceptance_criteria` are `{ id, given, when, then }` objects (the legacy `{ id, text }` also counts — only the `id` is the join key). Then every TC must carry an `ac_id` matching one of those ids (the value is cross-validated; the error lists the valid ids). If Phase 1's acceptance_criteria are plain strings with no ids, `ac_id` is **optional** — traceability still holds via `requirement_id` + `user_story_id` (both always required). Do NOT invent an `ac_id` format: use an id that exists in `01_REQUIREMENTS.json`, or omit it when none exist.
+- `ac_id`: required **only when** `01_REQUIREMENTS.json` provides structured acceptance criteria — i.e. `user_stories[].acceptance_criteria` are `{ id, given, when, then }` objects (the legacy `{ id, text }` also counts — only the `id` is the join key). Then every TC must carry an `ac_id` matching one of those ids (the value is cross-validated; the error lists the valid ids). If Phase 1's acceptance_criteria are plain strings with no ids, `ac_id` is **optional** — traceability still holds via `requirement_id` + `user_story_id` (both required for FR-targeted TCs; NFR-targeted TCs carry neither). Do NOT invent an `ac_id` format: use an id that exists in `01_REQUIREMENTS.json`, or omit it when none exist.
 
 ## Given/When/Then — SPEC-SEALED rule
 Every test case MUST include `given`, `when`, `then` fields with concrete, verifiable values.
@@ -271,7 +272,8 @@ Before you report this test plan complete, if your environment supports independ
   [ ] Every MUST FR has ≥3 test cases (happy path, edge case, negative)
   [ ] At least 2 e2e tests targeting critical user flows
   [ ] given/when/then use concrete values — no "valid data", "correct input", or abstractions
-  [ ] user_story_id in each TC references a real ID from 01_REQUIREMENTS.json — and ac_id too where Phase 1 declares structured ACs (a plain-string-AC project rightly has no ac_id; invented ids are the defect, not the omission)
+  [ ] user_story_id in each FR-targeted TC references a real ID from 01_REQUIREMENTS.json — and ac_id too where Phase 1 declares structured ACs (a plain-string-AC project rightly has no ac_id; invented ids are the defect, not the omission); NFR-targeted TCs carry neither
+  [ ] Where Phase 1 declares structured ACs: every declared ac_id is referenced by at least one TC (`complete 3` blocks on an unreferenced criterion — the same ids `verify-complete` would report as untested)
   [ ] No test cases written for items declared in no_go_zone
   [ ] Type Coverage Matrix is present and FR types have correct required levels
   [ ] Every FR has at least one TC id ending in `h` (happy path) and one ending in `f` (failure)

@@ -1,6 +1,6 @@
 # Aitri — Artifact Schema Reference
 
-**Aitri version:** v2.2.0-rc.27+
+**Aitri version:** v2.2.0-rc.28+
 **Maintenance rule:** Update this file in the same commit as any artifact schema change.
 **Schema source of truth:** `lib/phases/phase1.js` – `phase5.js` `validate()` functions. This document must match what those functions enforce.
 
@@ -267,7 +267,7 @@ Written by `aitri verify-run`. Never written by the agent — always auto-genera
   ],
   "fr_coverage": [
     {
-      "fr_id": "FR-001",
+      "fr_id": "FR-001",                   // v2.2.0-rc.28+: one entry per FR, plus one per NFR that at least one TC targets (`"NFR-001"`); readers that join on functional_requirements keep working, readers that count entries now count targeted NFRs too; Phase 5's claim-vs-evidence join reads FR entries only
       "tests_passing": 2,
       "tests_failing": 0,
       "tests_skipped": 0,
