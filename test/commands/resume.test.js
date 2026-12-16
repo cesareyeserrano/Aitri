@@ -635,12 +635,27 @@ describe('cmdResume() — Security Audit nudge (ADR-051)', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  it('does NOT suggest it once audited and requirements unchanged', () => {
+  it('does NOT suggest it once audited for THIS requirements version (hash stamp + report present — rc.25, D-10)', () => {
+    const dir = tmpDir();
+    writeFile(dir, '.aitri', minimalConfig({
+      ...phase4Approved,
+      securityAuditLastAt: '2000-01-01T00:00:00.000Z',            // an OLD timestamp: mtime no longer decides
+      securityAuditReqHash: hashArtifact(securityRequirementsJson),
+    }));
+    writeFile(dir, '01_REQUIREMENTS.json', securityRequirementsJson);
+    writeFile(dir, 'AUDIT_REPORT.md', '# Audit\n\n## Security\n');
+    const out = captureStdout(() => cmdResume({ dir }));
+    assert.doesNotMatch(out, /aitri audit security/);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('a legacy timestamp-only stamp re-suggests once (no hash to compare), even with a future timestamp', () => {
     const dir = tmpDir();
     writeFile(dir, '.aitri', minimalConfig({ ...phase4Approved, securityAuditLastAt: '2999-01-01T00:00:00.000Z' }));
     writeFile(dir, '01_REQUIREMENTS.json', securityRequirementsJson);
     const out = captureStdout(() => cmdResume({ dir }));
-    assert.doesNotMatch(out, /aitri audit security/);
+    assert.match(out, /aitri audit security/);
+    assert.match(out, /Requirements changed since the last security audit/);
     fs.rmSync(dir, { recursive: true, force: true });
   });
 

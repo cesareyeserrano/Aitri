@@ -18,6 +18,16 @@ A mixed upgrade (some additive, some breaking) is always `— breaking` — the 
 
 ---
 
+## v2.2.0-rc.25 — 2026-12-16 — `.aitri` gains `driftReapprovals[]` and `securityAuditReqHash`; `status --json` discovery entry gains `handoff`; `--flag=value` accepted everywhere (WORKPLAN-1215 D-batch logic) — additive
+
+- `.aitri#driftReapprovals` (`[{ phase, at }]`, one entry per phase, cap 50): first-class record of re-approvals after drift; a cascade that re-opens the phase removes its entry; `status`/`resume` read it, falling back to `events[]` `approved`+`afterDrift` for older projects.
+- `.aitri#securityAuditReqHash` (sha256 of `01_REQUIREMENTS.json` at `audit security` invocation): the security-audit freshness signal, replacing the mtime comparison in `resume` (a clone/checkout re-fired the nudge). Legacy timestamp-only stamps read "audited, not fresh" once.
+- `status --json#pipelines[].phases[]`: the `discovery` optional entry MAY carry `handoff: "ready" | "blocked"`. `nextActions`: a `blocked` handoff puts `aitri complete discovery` ("waiting on the client") on top while no core phase is approved; Phase 1 is not proposed in that state.
+- `04_TEST_RESULTS.json#results[]`: a TC marked `automation: manual` in the plan that the runner reported as `pass`/`fail` now carries the RUNNER's status (was forced to `manual`), with a note naming the stale plan field; a runner `skip` keeps `manual`; an id another pipeline also plans is never credited. A fresh `fail` over an earlier manual pass carries `downgraded_from: { status, verified_manually: true, at }`. `verify-run` prints the list. Pre-rc.25 readers that assumed manual-planned TCs are always `status: "manual"` must read the status.
+- `verify-complete` failing-TC refusal MAY append `↳ also planned by <pipeline>` under an id another pipeline plans (ADR-092 collision). Text only; gate unchanged.
+- CLI flag parsing (one reader, `lib/flags.js`, used by the dispatcher, `feature <verb> <name> …`, `bug`, `review`): `--flag=value` accepted; a space-form value that starts with `--` is treated as MISSING (fails closed, stderr note) instead of being returned as a value — closes the FB-BACKLOG-AMEND-0909 misroute (`add --problem "--files"` wrote the wrong field).
+- Discovery validator: the `Evidence gaps:` bullet block is reported whole (was: first line only).
+
 ## v2.2.0-rc.24 — 2026-12-16 — `approve 4` holds the reconcile baseline over committed files the build report does not declare; `approved` event gains `baselineHeld` (WORKPLAN-1215 D1 / FB-LAB-1209) — additive
 
 - `.aitri.local#reconcileState` (per-machine): no shape change. **Semantic:** `approve 4` no longer stamps `resolved @ HEAD` unconditionally — it leaves the object untouched when a committed behavioral file since `baseRef` is not declared in `04_BUILD_REPORT.json`. A consumer that watched the baseline jump to HEAD at every build approval will now see it stay put (and `status: "pending"` + `pendingFiles` survive) until `reconcile --resolve` or a pipeline route. Fresh-clone / first-approval behaviour unchanged.

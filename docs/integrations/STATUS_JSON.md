@@ -1,6 +1,6 @@
 # `aitri status --json` — Machine-Readable Project Snapshot
 
-**Aitri version:** v2.2.0-rc.24+
+**Aitri version:** v2.2.0-rc.25+
 **Stability:** Additive-only. Legacy fields (used by Hub pre-v0.1.77) preserved indefinitely.
 **Scope:** Single-machine CLI consumers. For remote (GitHub-URL) consumers, use `.aitri` + `spec/` directly per [SCHEMA.md](./SCHEMA.md) / [ARTIFACTS.md](./ARTIFACTS.md).
 
@@ -104,7 +104,8 @@ Root pipeline phase list. One entry per phase, plus a synthetic `"verify"` entry
   "optional": false,
   "exists": true,
   "status": "not_started | in_progress | completed | approved",
-  "drift": false
+  "drift": false,
+  "handoff": "ready | blocked"          // v2.2.0-rc.25+, additive: ONLY on the `discovery` optional entry while it exists and is not approved — the `Handoff decision` parsed from 00_DISCOVERY.md. `blocked` makes the top next action "re-validate discovery (waiting on the client)" instead of Phase 1
 }
 ```
 
