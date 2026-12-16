@@ -18,6 +18,10 @@ A mixed upgrade (some additive, some breaking) is always `— breaking` — the 
 
 ---
 
+## v2.2.0-rc.31 — 2026-12-16 — no contract change: the reconcile briefing and the `--resolve` screen gain an advisory `Impact (mechanical)` block (WORKPLAN-1215 A2) — additive
+
+No `.aitri` field, no artifact field, no `status --json` change. `aitri reconcile` output (a prompt, not a contract) now opens with measured impact facts — size, FRs named by touched `@aitri-trace` lines (with coverage ratio), TCs named by touched `@aitri-tc` markers, string literals removed/added by the diff that appear verbatim in 01/UX/03, FR delta since the phase-4 snapshot, verify freshness — computed by the read-only `lib/change-impact.js`. Nothing gates on them.
+
 ## v2.2.0-rc.30 — 2026-12-16 — `reapprovalPending[p].cause`, `approved` event `via: "reconfirm"`, `status --json` phase `identicalToLastApproved`; `complete 5` / `approve 5` gate on `verifyPassed` (WORKPLAN-1215 A2) — additive
 
 - `.aitri#reapprovalPending[<phase>]` gains optional `cause: "edit" | "cascade" | "rederive"` — `"cascade"` marks a cascade-reset artifact completed with content that differs from its last approved version with no re-derivation since the cascade; `"rederive"` is left by `run-phase` on a re-derivation of a previously approved phase (`newHash: null`) and means "expected to differ" — NOT a pending re-approval of an edit. Readers that only test presence must now read `cause` to tell the two apart (a presence-only badge would flag every sanctioned re-derivation). ADR-097's "cleared by a `run-phase` re-derivation" becomes "replaced by the `rederive` marker when a last-approved hash exists".
