@@ -18,6 +18,10 @@ A mixed upgrade (some additive, some breaking) is always `— breaking` — the 
 
 ---
 
+## v2.2.0-rc.34 — 2026-12-17 — `lastApprovedHashes` is also written by a cascade, for phases approved before rc.29 — additive
+
+No new field and no type change. `cascadeInvalidate` copies `artifactHashes[p]` into `lastApprovedHashes[p]` for every phase it resets that was still approved. A reader of `lastApprovedHashes` may see entries for phases approved before rc.29; the meaning (hash of the last approved content) is unchanged.
+
 ## v2.2.0-rc.33 — 2026-12-17 — no contract change: approve screens say the success criteria and the debt sentences; a removed literal hit names the test file it left (WORKPLAN-1215 C2) — additive
 
 No `.aitri` field, no artifact field, no `status --json` change. `approve 4` prints each `technical_debt` entry's `substitution`/`reason`; `approve discovery` and `approve 1` print the `## Success Criteria` list items (seed / discovery); the reconcile `Impact (mechanical)` block annotates a `−` literal hit with the test file(s) it left. Prompts: `auditCoverage.md`, `requirements.md`, `reconcile.md`.

@@ -34,7 +34,9 @@
 Measured from the same frame as the file list — size, the FRs the touched `@aitri-trace`
 lines name (with how many touched source files carry a trace at all), the TCs the touched
 `@aitri-tc` markers name, string literals that left or entered the code and also appear in
-the spec's text (01/UX/03 prose — JSON keys never count), the FR delta since the phase-4
+the spec's text (01/UX/03 prose — JSON keys never count; at the root, every feature's spec is
+read too, and `[feature]` or `feature/01_UX_SPEC.md` names the pipeline that owns the hit: amend
+it there), the FR delta since the phase-4
 requirements snapshot, the verify verdict's freshness. **These facts inform your
 classification; they do not make it.** A literal hit is a place to look, not a verdict: open
 the spec passage it names and decide whether a promise changed. A touched file with no
