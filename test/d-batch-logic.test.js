@@ -205,10 +205,13 @@ describe('D9 — drift re-approvals survive the event cap', () => {
 
       const c = loadConfig(dir);
       delete c.driftReapprovals;
-      c.events = [{ at: '2026-02-02T00:00:00.000Z', event: 'approved', phase: 2, afterDrift: true }];
+      // rc.32: approval events are retained past the cap, so the fallback reads only phases STILL approved
+      c.approvedPhases = [1, 2]; c.completedPhases = [1, 2];
+      c.events = [{ at: '2026-02-02T00:00:00.000Z', event: 'approved', phase: 2, afterDrift: true },
+                  { at: '2026-02-03T00:00:00.000Z', event: 'approved', phase: 3, afterDrift: true }];   // phase 3 since withdrawn
       saveConfig(dir, c);
       root = buildProjectSnapshot(dir).pipelines.find(p => p.scopeType === 'root');
-      assert.deepEqual(root.driftReapprovals, [{ phase: 2, at: '2026-02-02T00:00:00.000Z' }], 'fallback for pre-rc.25 projects');
+      assert.deepEqual(root.driftReapprovals, [{ phase: 2, at: '2026-02-02T00:00:00.000Z' }], 'fallback for pre-rc.25 projects — withdrawn phase 3 excluded');
     } finally { cleanup(dir); }
   });
 });

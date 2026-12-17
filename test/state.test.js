@@ -574,17 +574,21 @@ describe('detectAgent()', () => {
     else process.env.CLAUDE_CODE = orig;
   });
 
-  it('returns "codex" when CODEX_CLI is set', () => {
+  it('returns "codex" when CODEX_CLI is set (and no Claude Code variable is — the suite may itself run under Claude Code)', () => {
+    const saved = {};
+    for (const k of ['CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE', 'CLAUDE_CODE_ENTRY']) { saved[k] = process.env[k]; delete process.env[k]; }
     const orig = process.env.CODEX_CLI;
     process.env.CODEX_CLI = '1';
-    assert.equal(detectAgent(), 'codex');
-    if (orig === undefined) delete process.env.CODEX_CLI;
-    else process.env.CODEX_CLI = orig;
+    try { assert.equal(detectAgent(), 'codex'); }
+    finally {
+      if (orig === undefined) delete process.env.CODEX_CLI; else process.env.CODEX_CLI = orig;
+      for (const [k, v] of Object.entries(saved)) if (v !== undefined) process.env[k] = v;
+    }
   });
 
   it('returns "unknown" when no agent env vars are set', () => {
     const saved = {};
-    for (const k of ['CLAUDE_CODE', 'CLAUDE_CODE_ENTRY', 'CODEX_CLI', 'GEMINI_CLI', 'OPENCODE', 'CURSOR_TRACE_ID']) {
+    for (const k of ['CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE', 'CLAUDE_CODE_ENTRY', 'CODEX_CLI', 'GEMINI_CLI', 'OPENCODE', 'CURSOR_TRACE_ID']) {
       saved[k] = process.env[k]; delete process.env[k];
     }
     assert.equal(detectAgent(), 'unknown');

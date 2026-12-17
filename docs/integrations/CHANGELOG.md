@@ -18,6 +18,10 @@ A mixed upgrade (some additive, some breaking) is always `— breaking` — the 
 
 ---
 
+## v2.2.0-rc.32 — 2026-12-16 — `events[]` retains approval-class events past the 20-cap (array may exceed 20); `approved` events carry `interactive` + `agent` (WORKPLAN-1215 B1) — additive
+
+`events` was documented as "max 20"; it is now 20 NON-approval events plus up to 60 `approved`/`rejected` events, time-ordered. A reader that slices the tail is unaffected; a reader that asserted `length ≤ 20` must relax it. New optional fields on `approved`: `interactive: boolean` (the approve call's stdin was a TTY — transport, not evidence of review; both ceilings stated in SCHEMA.md) and `agent: string`. No other field, no type change, no `status --json` change.
+
 ## v2.2.0-rc.31 — 2026-12-16 — no contract change: the reconcile briefing and the `--resolve` screen gain an advisory `Impact (mechanical)` block (WORKPLAN-1215 A2) — additive
 
 No `.aitri` field, no artifact field, no `status --json` change. `aitri reconcile` output (a prompt, not a contract) now opens with measured impact facts — size, FRs named by touched `@aitri-trace` lines (with coverage ratio), TCs named by touched `@aitri-tc` markers, string literals removed/added by the diff that appear verbatim in 01/UX/03, FR delta since the phase-4 snapshot, verify freshness — computed by the read-only `lib/change-impact.js`. Nothing gates on them.
