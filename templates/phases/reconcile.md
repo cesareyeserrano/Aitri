@@ -96,6 +96,7 @@ For each file, determine:
    - `bug-fix` — restores behavior that an existing FR required but was broken
    - `refactor` — no observable behavior change (internal restructure, rename, extract)
    - `undetermined` — cannot classify without more context; state what is missing
+   A `−` literal hit in **Impact (mechanical)** that *left a test file* means a text the spec still promises is no longer asserted anywhere in the diff. That file cannot be classified `refactor` unless the spec was amended first — say where (which FR / UX line / TC), or classify it `fr-change`. Tests rewritten to follow the code are the one drift Aitri's detection cannot see by itself; this line is where it becomes visible.
 
 ### Step 2 — Output classification table
 
