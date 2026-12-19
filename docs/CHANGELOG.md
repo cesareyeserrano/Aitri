@@ -6,6 +6,16 @@
 
 ---
 
+## [2.2.0-rc.35] — 2026-12-19 — the approve prompt says in one to three lines what is being approved, and whether it went through; a feature stops asking for a reconcile that cannot clear (APPROVE-READ-1218, FEATURE-BASELINE-1218) — canary
+
+Both found by the T-Ledger field validation of rc.24–rc.34. The owner approved four phases without reading the ~80-line screens, and later could not tell whether the last approval had been run.
+
+- **`IN SHORT`, right above the y/N (and in agent mode, for the relay).** What changed since the last approval, with the replaced words (`"Password updated" → "Password changed" ×3`); or that nothing changed, with the requirement delta; or the size of a first approval. Then what deserves a look (assumed inputs, needs left out of scope, technical debt, an assumed release version), and what `y` does. It says when the diff starts at the last commit and misses earlier changes, when a fragment is only part of the change, and when there is no approved version to compare with. Facts only, no gate (ADR-098, ADR-099); the full screen above it is unchanged.
+- **A terminal approval ends with `✅ DONE — your approval of <phase> is saved`**; a cancelled one says nothing was saved.
+- **Approving an already approved, unchanged phase says `ALREADY APPROVED` and names what a second `y` resets, the test verification included.** It always reset them; the screen never said so before the prompt.
+- **`aitri feature status` no longer reports "N files changed outside pipeline — run: aitri reconcile" from the feature's own baseline.** No command moves that baseline, so the notice was permanent (659 files in the field). The root, whose frame sees every file a feature touches, reports drift as before. `approve build` on a feature drops the matching notice, except for undeclared files kept inside the feature's own folder under `aitri/`: the root does not look there, so they are named with what to do (declare them).
+- **The re-confirmation note no longer says "Requirements unchanged" when it only compared FRs** (an edited NFR passed unmentioned), nor "none modified" when the stored snapshot holds ids only.
+
 ## [2.2.0-rc.34] — 2026-12-17 — the amend route works on projects sealed before rc.29, and root drift is measured against the feature that owns it (FIELD-REHEARSAL-1217) — canary
 
 Found by rehearsing the rc.24–rc.33 field validation on a throwaway clone of a real project with 33 sealed features. The unit fixtures seeded `lastApprovedHashes` by hand, so they never saw a project that predates it.

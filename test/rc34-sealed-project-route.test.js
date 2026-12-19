@@ -135,12 +135,10 @@ describe('(2) root drift is measured against the feature specs too', () => {
 });
 
 describe('(3b) a feature build approval does not send its own hold to the root', () => {
-  it('says no command moves the feature baseline, and never prints --init for it', () => {
+  it('prints a hold at root scope only (rc.35: the feature notice had no action to offer)', () => {
     const src = fs.readFileSync(path.join(ROOT, 'lib/commands/approve.js'), 'utf8');
-    assert.match(src, /if \(featureRoot\) featureOwnHold\(baselineHold\);/);
-    assert.match(src, /No command moves a feature's own baseline/);
-    const fn = src.slice(src.indexOf('const featureOwnHold'), src.indexOf('const holdBlock'));
-    assert.ok(!/--init/.test(fn));
+    assert.match(src, /if \(!featureRoot\) holdBlock\(baselineHold,/);
+    assert.ok(!/featureOwnHold/.test(src));
   });
   it('the literal line names the feature pipelines even when the root has no spec', () => {
     const dir = tmpDir();

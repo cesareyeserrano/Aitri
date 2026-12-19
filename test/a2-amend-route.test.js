@@ -252,7 +252,7 @@ describe('(3) a byte-identical re-approval is informed, and recorded as such', (
     const cfg = { frSnapshots: { '2': ['FR-001', 'FR-009'] }, frContentSnapshots: { '2': computeFrContentHashes(JSON.parse(reqs('Login'))) } };
     const cur = JSON.parse(reqs('Sign in')); cur.functional_requirements.push({ id: 'FR-002', priority: 'MUST', title: 'x', description: 'd', type: 'functional', acceptance_criteria: ['a'] });
     const d = frDeltaSince(cfg, 2, cur, computeFrContentHashes);
-    assert.deepEqual(d, { added: ['FR-002'], removed: ['FR-009'], modified: ['FR-001'], any: true });
+    assert.deepEqual(d, { added: ['FR-002'], removed: ['FR-009'], modified: ['FR-001'], contentKnown: true, any: true });
     assert.deepEqual(idMentions('FR-001 FR-0010 FR-001x FR-001.', ['FR-001']), { 'FR-001': 2 });
   });
 

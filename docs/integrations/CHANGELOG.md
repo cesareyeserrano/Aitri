@@ -18,6 +18,10 @@ A mixed upgrade (some additive, some breaking) is always `— breaking` — the 
 
 ---
 
+## v2.2.0-rc.35 — 2026-12-19 — `feature status --json` no longer counts drift against the feature's own baseline — additive
+
+Value change, no field added, removed or retyped. In `aitri feature status <name> --json`, `reconcile.uncountedFiles` is `null` (already a documented value: not measured) and no `aitri reconcile` next action is derived from it. Root `status --json`, the surface Hub polls, is unchanged.
+
 ## v2.2.0-rc.34 — 2026-12-17 — `lastApprovedHashes` is also written by a cascade, for phases approved before rc.29 — additive
 
 No new field and no type change. `cascadeInvalidate` copies `artifactHashes[p]` into `lastApprovedHashes[p]` for every phase it resets that was still approved. A reader of `lastApprovedHashes` may see entries for phases approved before rc.29; the meaning (hash of the last approved content) is unchanged.
