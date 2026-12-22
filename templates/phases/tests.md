@@ -37,6 +37,7 @@ The interface, data model, and integration seams below are the approved contract
   - ✅ `TC-FE-001h`, `TC-API-USER-010f`, `TC-E2E-007e`
   - ❌ `TC-FE001h` (digits glued to namespace letter — verify-run cannot parse)
   - ❌ `TC-E01` (no separator between namespace and digits, no suffix — silently dropped to skipped_no_marker)
+- **Unique across the whole project.** A TC id may be planned by ONE pipeline only — the root or a single feature, compared case-insensitively. `aitri {{SCOPE_VERB}}complete{{SCOPE_ARG}} 3` refuses an id another pipeline already plans: verify-run credits results by TC id, and a shared test runner prints every pipeline's ids, so a duplicate would credit another pipeline's test to this TC. A feature gives its ids their own namespace (`TC-<FEATURE>-001h`).
 - **Gate**: `aitri {{SCOPE_VERB}}complete{{SCOPE_ARG}} 3` requires every FR to have ≥1 TC id ending in `h` and ≥1 ending in `f`
 
 ## Output: `{{ARTIFACTS_BASE}}/03_TEST_CASES.json`
@@ -64,16 +65,17 @@ Schema:
 ## Hard gates — `aitri {{SCOPE_VERB}}complete{{SCOPE_ARG}} 3` REJECTS the artifact without these
 Scan this before writing. These are mechanical (validated by exit code, not advisory). The sections below explain the *why*; this is the *what*:
 - `test_plan` object present (strategy, coverage_goal, test_types).
-- Every test case carries ALL of: `id`, `requirement_id` (or `frs[]`), `user_story_id`, `ac_id`, `type`, `scenario`, `given`, `when`, `then`, `expected_result`.
+- Every test case carries ALL of: `id`, `requirement_id` (or `frs[]`), `type`, `scenario`, `given`, `when`, `then`, `expected_result` — plus `user_story_id` and `ac_id` when its target is an FR (a TC that targets an NFR carries neither: NFRs have no stories).
 - `type` is EXACTLY one of `unit` | `integration` | `e2e` — no `ui`, `performance`, `security`, etc. (security/UX are expressed via `requirement_id` + the type-coverage rules below, not the `type` enum).
 - `scenario` is EXACTLY one of `happy_path` | `edge_case` | `negative`.
 - **TC id suffix ↔ scenario** (there is NO `n` suffix): `happy_path` → id ends in `h`; `negative` → id ends in `f`; `edge_case` → id ends in `e`.
 - Each `requirement_id`/`frs[]` target has **≥3 test cases**, including **≥1 `happy_path` (id …h)** and **≥1 `negative` (id …f)**.
 - **≥2 critical-flow test cases.** If the surface has a UI (any FR of type `ux`/`visual`/`audio`), these must be `type: "e2e"`. If it is **backend-only** (no UX/visual/audio FR), API-level `type: "integration"` tests count as critical-flow coverage — label them `integration` (do NOT mislabel them `e2e` to clear the gate).
 - `requirement_id` is a single id — never comma-separated (use `frs: [...]` for multi-FR).
-- `requirement_id`/`frs[]` and `user_story_id` reference real ids in `01_REQUIREMENTS.json`.
+- `requirement_id`/`frs[]` and `user_story_id` reference real ids in `01_REQUIREMENTS.json`. A TC whose target is an **NFR** carries no `user_story_id`/`ac_id` (NFRs have no stories — never link an NFR test to an unrelated story to satisfy the gate; `complete 3` exempts NFR-targeted TCs).
+- When Phase 1 declares structured acceptance criteria, **every declared `ac_id` must be referenced by at least one TC** — `complete 3` blocks on an unreferenced criterion (the same ids `verify-complete` would later report as `untested`).
 - `expected_result` is specific — not `"works"`, `"passes"`, `"is correct"`.
-- `ac_id`: required **only when** `01_REQUIREMENTS.json` provides structured acceptance criteria — i.e. `user_stories[].acceptance_criteria` are `{ id, given, when, then }` objects (the legacy `{ id, text }` also counts — only the `id` is the join key). Then every TC must carry an `ac_id` matching one of those ids (the value is cross-validated; the error lists the valid ids). If Phase 1's acceptance_criteria are plain strings with no ids, `ac_id` is **optional** — traceability still holds via `requirement_id` + `user_story_id` (both always required). Do NOT invent an `ac_id` format: use an id that exists in `01_REQUIREMENTS.json`, or omit it when none exist.
+- `ac_id`: required **only when** `01_REQUIREMENTS.json` provides structured acceptance criteria — i.e. `user_stories[].acceptance_criteria` are `{ id, given, when, then }` objects (the legacy `{ id, text }` also counts — only the `id` is the join key). Then every TC must carry an `ac_id` matching one of those ids (the value is cross-validated; the error lists the valid ids). If Phase 1's acceptance_criteria are plain strings with no ids, `ac_id` is **optional** — traceability still holds via `requirement_id` + `user_story_id` (both required for FR-targeted TCs; NFR-targeted TCs carry neither). Do NOT invent an `ac_id` format: use an id that exists in `01_REQUIREMENTS.json`, or omit it when none exist.
 
 ## Given/When/Then — SPEC-SEALED rule
 Every test case MUST include `given`, `when`, `then` fields with concrete, verifiable values.
@@ -106,10 +108,17 @@ Rules:
 
 Work through this matrix before writing test cases — it drives the per-FR levels the gates below enforce. It is a planning aid; you do not need to emit it as a JSON field (nothing consumes it).
 
+## Case derivation — enumerate before you write, argue what you exclude
+The count floors this briefing's gates enforce are FLOORS, not targets — stopping there without having looked at the case space is satisficing, and it is invisible unless you declare it. Before writing TCs:
+1. Per acceptance criterion (per MUST FR when ACs are plain strings), enumerate the CANDIDATE cases across this taxonomy: boundaries (empty/max/off-by-one), state transitions, error/failure paths, concurrency or re-entry, idempotency (same action twice), adversarial input. Not every dimension applies to every AC — but decide that per AC, don't skip the enumeration.
+2. Write TCs for the candidates that matter.
+3. **Declare the rest.** Every candidate you considered and chose NOT to cover goes into the `Coverage decisions` block of the Delivery Summary with a reason ("excluded: double-submit — UI disables the button; covered by TC-CHK-003f" or "excluded: concurrency — single-user CLI, no shared state"). List decisions worth a human's judgment — not every inapplicable dimension; burying two real decisions under trivial padding defeats the review. An exclusion with a reason is a reviewable decision; a case that was never enumerated is a silent gap nobody approved.
+
 ## Test Portability Rule
 Test setup, fixtures, and file paths MUST be relative to the project (`process.cwd()`, `path.join(__dirname, ...)`, env vars) or use generated temp dirs (`os.tmpdir()`).
 Hardcoded absolute paths containing usernames or machine-specific routes (`/Users/name/...`, `C:\Users\name\...`) are invalid — tests must run on any machine without modification.
 If a test requires a file, create it in setup using `os.tmpdir()` and clean up in teardown.
+**Teardown is not guaranteed — write fixtures so a KILLED run leaves nothing behind.** A run cut short by a timeout, Ctrl-C or the OS killing the process never reaches `finally`/`afterEach`. A fixture that plants inside the PROJECT tree therefore leaves debris that the next run reads as real: a planted secret that a scanner gate then reports as a genuine finding, a probe file that the suite then collects as a genuine failing test. Both look like defects in the product and neither points back to the fixture that left them, so the time is spent debugging the wrong thing. Plant in a temp tree the test owns, never in the project. When a tool under test genuinely must scan the project tree (a secret scanner, a lint rule, a "no legacy mode" guard), give the planted file a marker name no human would write and **sweep it at startup as well as in teardown** — the startup sweep is what recovers from the previous killed run.
 
 ## Behavior vs Implementation Rule
 Tests MUST verify observable behavior, not implementation details.
@@ -129,6 +138,9 @@ If a behavior is genuinely hard to verify observationally → document it as `"m
 - Steps specific enough for a developer to implement directly
 - E2E tests MUST embed the canonical TC-XXX prefix in the assertion or function name so the runner output is parseable: e.g. `test('TC-XXX: description', ...)` for Playwright/Vitest/Jest, `func TestTC_XXX_description` for Go, `def test_tc_xxx_description` for pytest. The exact runner is whatever the project declares — `aitri {{SCOPE_VERB}}verify-run{{SCOPE_ARG}} --e2e` reads the runner output and matches on the TC id, not the framework
 - A TC is credited ONLY from the `test_runner` command's output, the auto-detected e2e run, an explicit `--results` JUnit-XML/TRX file, or recorded `tc verify` evidence. A test that runs only inside a `quality_gates` command (e.g. a separate component-test runner declared as a gate) is judged by exit code — its TC ids are NEVER parsed, and those TCs will report as skipped and block verify-complete. Plan every TC so its test executes under the single `test_runner` command (or the e2e runner / a results file). One TC id per test title — a title naming two TCs credits only the first
+- **A test NEVER re-runs the suite it lives in.** Do not author a TC whose test shells out to the project's own `test_runner` (or its build) over a scope that includes the running suite — "the suite still passes", "the neighbouring tests are still green", "coverage did not drop" are NOT test cases. They are already proven by those tests running in the same pass, and by the runner's own exit code, which `verify-run` reads. What the nested run adds is only cost and risk: it multiplies memory by the worker pool (a pool per level), and the moment its scope includes the file it is written in, the suite launches itself, again, without end — a real project lost its machine to exactly that, from a single test. If a "nothing else broke" commitment needs a mechanical owner, it is the runner's exit code or a `quality_gates` entry, never a TC. *Legitimate and unaffected:* spawning a different program to assert its behavior — a gate script, a linter, a CLI under test, a single scoped probe file that must fail — which is a subprocess of another tool, not the suite re-entering itself
+- **A wall-clock budget asserted inside the suite measures the harness, not the code.** Do not write a TC whose `expected_result` is "completes in under N ms/seconds" as a plain elapsed-time assertion in the test suite. The same suite gets run again under coverage instrumentation (a coverage gate, a CI coverage job), and instrumentation multiplies elapsed time — so the assertion goes red on healthy code, intermittently, across every pipeline that shares the suite. The reflex it produces is the damage: the budget gets raised until it stops firing, and now it can never detect the regression it was written for. Two sound shapes instead: assert **work done** rather than time (operations performed, comparisons made, queries issued, allocations — a complexity proxy that instrumentation does not inflate), or keep the wall-clock budget but make the instrumented pass **skip** it (an env var the instrumented command sets, read by the test), so the budget stays honest in the pass that can measure it. A performance commitment that needs a mechanical owner across every pass belongs in a `quality_gates` entry running its own benchmark, not in a TC
+- **A guard test that pins something to a commit must carry its own retirement instructions.** A test that asserts "this file/behavior has not changed since `<SHA>`" (an anchor against silent reintroduction of a retired pattern) will one day fire for a legitimate reason — an unrelated fix has to touch the guarded file. At that moment the cheapest-looking move is to DELETE the guard, which is precisely the move it exists to prevent, and the next agent under time pressure will take it unless the test says otherwise. So the guard's failure message must state what a legitimate resolution looks like: **re-anchor deliberately** (update the anchor to the new commit) **and record why in the same change** — never delete, never comment out. A guard whose failure mode has no documented resolution is a guard with a short life
 - Go test functions MUST use the canonical TC-XXX id with underscores as separators because Go syntax forbids `-` in identifiers: `func TestTC_NS_001h(t *testing.T)`. The `Test` prefix is mandatory. aitri normalizes underscores to dashes on parse — canonical id stored in `03_TEST_CASES.json` stays `TC-NS-001h`. Run `go test -v` so passes are visible in output
 
 ## Mandatory gates by FR type (test LEVEL of implementation, not just presence)
@@ -223,11 +235,12 @@ These verify the DESIGN the spec describes; structural layout/state/token TCs do
 
 ## Instructions
 1. Build Type Coverage Matrix for all FRs
-2. Write test cases with concrete Given/When/Then (SPEC-SEALED)
-3. Generate complete 03_TEST_CASES.json
-4. Save to: {{ARTIFACTS_BASE}}/03_TEST_CASES.json
-5. Present the Delivery Summary below to the user
-6. Run: aitri {{SCOPE_VERB}}complete{{SCOPE_ARG}} 3
+2. Derive candidate cases per AC (Case derivation section above) — keep the considered-but-excluded list; it feeds the Delivery Summary
+3. Write test cases with concrete Given/When/Then (SPEC-SEALED)
+4. Generate complete 03_TEST_CASES.json
+5. Save to: {{ARTIFACTS_BASE}}/03_TEST_CASES.json
+6. Present the Delivery Summary below to the user — including the Coverage decisions block
+7. Run: aitri {{SCOPE_VERB}}complete{{SCOPE_ARG}} 3
 
 ## Delivery Summary
 After saving 03_TEST_CASES.json, present this report to the user:
@@ -243,6 +256,11 @@ Coverage by FR:
   (list all MUST FRs)
 
 FRs with gaps (< 3 TCs): [list or "none"]
+
+Coverage decisions — considered and NOT covered:
+  - [surface/case]: excluded — [reason]
+  (one line per excluded candidate from the derivation step; "none — every
+   enumerated candidate is covered" only if that is literally true)
 ──────────────────────────────────────────────────────────────
 Next: aitri {{SCOPE_VERB}}complete{{SCOPE_ARG}} 3   →   aitri {{SCOPE_VERB}}approve{{SCOPE_ARG}} 3
 ```
@@ -254,7 +272,8 @@ Before you report this test plan complete, if your environment supports independ
   [ ] Every MUST FR has ≥3 test cases (happy path, edge case, negative)
   [ ] At least 2 e2e tests targeting critical user flows
   [ ] given/when/then use concrete values — no "valid data", "correct input", or abstractions
-  [ ] user_story_id in each TC references a real ID from 01_REQUIREMENTS.json — and ac_id too where Phase 1 declares structured ACs (a plain-string-AC project rightly has no ac_id; invented ids are the defect, not the omission)
+  [ ] user_story_id in each FR-targeted TC references a real ID from 01_REQUIREMENTS.json — and ac_id too where Phase 1 declares structured ACs (a plain-string-AC project rightly has no ac_id; invented ids are the defect, not the omission); NFR-targeted TCs carry neither
+  [ ] Where Phase 1 declares structured ACs: every declared ac_id is referenced by at least one TC (`complete 3` blocks on an unreferenced criterion — the same ids `verify-complete` would report as untested)
   [ ] No test cases written for items declared in no_go_zone
   [ ] Type Coverage Matrix is present and FR types have correct required levels
   [ ] Every FR has at least one TC id ending in `h` (happy path) and one ending in `f` (failure)
@@ -263,3 +282,4 @@ Before you report this test plan complete, if your environment supports independ
   [ ] Security NFRs: each has ≥3 distinct attack vectors covered (not just the obvious one)
   [ ] No fixture or setup uses hardcoded absolute paths — all paths are relative or use os.tmpdir()
   [ ] No test verifies source code values as strings — all tests verify observable behavior
+  [ ] Coverage decisions: the exclusions the agent declared (Coverage decisions block of the phase's Delivery Summary — if you did not see it, ask the agent to re-present it) are ones YOU accept — you are approving coverage DECISIONS, not only TC counts

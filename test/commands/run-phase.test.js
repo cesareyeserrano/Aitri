@@ -10,7 +10,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { cmdRunPhase } from '../../lib/commands/run-phase.js';
-import { loadConfig, hashArtifact } from '../../lib/state.js';
+import { loadConfig, hashArtifact, computeFrContentHashes } from '../../lib/state.js';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -944,6 +944,75 @@ describe('cmdRunPhase() — FR delta on a cascaded re-derivation (TPA-11)', () =
 
   it('names the added FR so it is not re-omitted', () => {
     assert.ok(/added:.*FR-003/.test(stderr), 'the newly-added FR must be surfaced');
+  });
+});
+
+// FB-SCOPE-CHANGE-0914 Cause C (rc.23): the delta hint also names an FR that kept its id but
+// changed content — the "changed my mind" case the id-set diff could not see.
+describe('cmdRunPhase() — FR delta names a MODIFIED FR (FB-SCOPE-CHANGE-0914 Cause C)', () => {
+  const reqsAt = (frTitle, acThen) => ({
+    project_name: 'T',
+    functional_requirements: [{ id: 'FR-001', title: 'stable', priority: 'MUST' }, { id: 'FR-002', title: frTitle, priority: 'MUST' }],
+    user_stories: [{ id: 'US-002', requirement_id: 'FR-002', acceptance_criteria: [{ id: 'AC-002', given: 'g', when: 'w', then: acThen }] }],
+  });
+  function runWith(current, snapshotReqs) {
+    const dir = tmpDir();
+    try {
+      writeFile(dir, 'spec/01_REQUIREMENTS.json', JSON.stringify(current));
+      writeFile(dir, '.aitri', minimalConfig({
+        cascadedPhases: ['2'],
+        frSnapshots: { '2': ['FR-001', 'FR-002'] },
+        frContentSnapshots: { '2': computeFrContentHashes(snapshotReqs) },
+      }));
+      return captureAll(() =>
+        cmdRunPhase({ dir, args: ['architecture'], flagValue: makeFlagValue(), err: noopErr, rootDir: ROOT_DIR })
+      ).stderr;
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  }
+
+  it('an FR whose text changed with the same id → "~ modified: FR-002"', () => {
+    const stderr = runWith(reqsAt('renamed everywhere', 'x'), reqsAt('old name', 'x'));
+    assert.ok(/Requirements changed since this phase was last approved/.test(stderr));
+    assert.ok(/~ modified: FR-002/.test(stderr), 'the kept-id FR must be named');
+    assert.ok(!/FR-001/.test(stderr), 'an untouched FR is not named');
+  });
+
+  it('an acceptance criterion changed under the FR\'s story → the FR reads modified', () => {
+    const stderr = runWith(reqsAt('same', 'then: balance shows 0'), reqsAt('same', 'then: balance shows 1'));
+    assert.ok(/~ modified: FR-002/.test(stderr), 'criteria live in user_stories — they must count');
+  });
+
+  it('re-serialization only (key order) → no hint at all', () => {
+    const shuffled = JSON.parse(JSON.stringify(reqsAt('same', 'x')));
+    // reorder keys of the FR object and of the story
+    shuffled.functional_requirements[1] = { priority: 'MUST', title: 'same', id: 'FR-002' };
+    shuffled.user_stories[0] = { acceptance_criteria: [{ then: 'x', when: 'w', given: 'g', id: 'AC-002' }], requirement_id: 'FR-002', id: 'US-002' };
+    const stderr = runWith(shuffled, reqsAt('same', 'x'));
+    assert.ok(!/Requirements changed since/.test(stderr), 'same content in another key order is not a change');
+  });
+
+  it('story / acceptance-criteria REORDER only → no hint (order within an FR is not content)', () => {
+    const base = reqsAt('same', 'x');
+    base.user_stories = [
+      { id: 'US-002', requirement_id: 'FR-002', acceptance_criteria: [{ id: 'AC-002a', given: 'g', when: 'w', then: 'x' }, { id: 'AC-002b', given: 'g', when: 'w', then: 'y' }] },
+      { id: 'US-003', requirement_id: 'FR-002', acceptance_criteria: [{ id: 'AC-003', given: 'g', when: 'w', then: 'z' }] },
+    ];
+    const reordered = JSON.parse(JSON.stringify(base));
+    reordered.user_stories.reverse();
+    reordered.user_stories[1].acceptance_criteria.reverse();
+    const stderr = runWith(reordered, base);
+    assert.ok(!/Requirements changed since/.test(stderr), 'a reorder-only re-emit must not read as modified');
+  });
+
+  it('no content snapshot (pre-rc.23 approval) → id-only behavior, no false "modified"', () => {
+    const dir = tmpDir();
+    try {
+      writeFile(dir, 'spec/01_REQUIREMENTS.json', JSON.stringify(reqsAt('changed', 'x')));
+      writeFile(dir, '.aitri', minimalConfig({ cascadedPhases: ['2'], frSnapshots: { '2': ['FR-001', 'FR-002'] } }));
+      const { stderr } = captureAll(() =>
+        cmdRunPhase({ dir, args: ['architecture'], flagValue: makeFlagValue(), err: noopErr, rootDir: ROOT_DIR }));
+      assert.ok(!/modified/.test(stderr));
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
 });
 

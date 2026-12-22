@@ -104,7 +104,7 @@ Phase 4 is the longest phase, and "build everything, then show a finished whole"
 4. **An epic is `done` only when its `Makes pass` TCs run green.** Writing the test code for the epic's TCs is PART of the epic (no new TC ids — the set is `03_TEST_CASES.json`'s, per the test-authorship rules in this briefing); run them with the project's test runner — the one you will declare in the manifest — before flipping the status. At each epic boundary, update the epic's status in BUILD_PLAN.md, then checkpoint:
    - **When a human operator is present in the conversation:** pause and present the boundary as a verifiable partial delivery — the test run OUTPUT for the epic's TCs (not a narrative summary), how to see/run what was built, and what comes next. This is where the human acts on real results early instead of discovering at the end what should have been adjusted. Incorporate corrections before continuing.
    - **In an autonomous/CI run:** record the same evidence note (TC run result included) in BUILD_PLAN.md and continue — do not stall waiting for input that cannot come.
-   - **Correction routing:** an implementation-level correction (within the approved spec) → apply it and note it in the plan. A correction that CHANGES the spec (new behavior, changed requirement, dropped scope) → do NOT silently absorb it: route it through the pipeline (`aitri run-phase requirements` or `aitri feature init`). Be honest about the cost: re-opening Phase 1 cascade-invalidates ux/2/3/4/5 — approvals and hashes are wiped and each phase re-runs/re-approves before the build resumes. **After ANY upstream re-open, re-run `aitri {{SCOPE_VERB}}run-phase{{SCOPE_ARG}} 4` for a fresh briefing — never resume from this briefing + the old BUILD_PLAN.md** (a Phase-3 re-run can change the TC set; stale epic/TC keys silently diverge).
+   - **Correction routing:** an implementation-level correction (within the approved spec) → apply it and note it in the plan. A correction that CHANGES the spec (new behavior, changed requirement, dropped scope) → do NOT silently absorb it: route it through the pipeline (`aitri run-phase requirements` or `aitri feature init`). Be honest about the cost: re-opening Phase 1 cascade-invalidates ux/2/3/4/5 — approvals are wiped and each phase is re-validated and re-approved before the build resumes (re-derived with `run-phase` when the change needs new content; amended in place and re-completed when it is a correction you can carry by hand — `complete` names the artifacts that came back byte-identical, `approve` shows the diff or the FR delta). **After ANY upstream re-open, re-run `aitri {{SCOPE_VERB}}run-phase{{SCOPE_ARG}} 4` for a fresh briefing — never resume from this briefing + the old BUILD_PLAN.md** (a Phase-3 re-run can change the TC set; stale epic/TC keys silently diverge).
 5. **On resuming a session mid-build: read BUILD_PLAN.md FIRST** — it is the execution state this briefing does not carry. Continue from the first non-`done` epic.
 {{/IF_PLAN_FIRST}}
 
@@ -115,7 +115,7 @@ Phase 4 is the longest phase, and "build everything, then show a finished whole"
 - Error handling: input validation + async try-catch + HTTP errors
 - Follow EXACT tech stack from System Design
 - Traceability headers on key functions: /** @aitri-trace FR-ID: FR-001, US-ID: US-001, AC-ID: AC-001, TC-ID: TC-001 */
-- Traces live in SOURCE, never in shipped public output: any asset served verbatim to end users (public HTML/CSS/JS, browser-rendered templates, static files) must NOT contain @aitri-trace comments, FR/UX/TC IDs, internal decision comments, or leftover debug logging (console.log/print). Keep traces in server-side/source files, or strip comments in a build step before serving — leaked traces hand the project's internal requirements map to anyone who views source.
+- Traces live in SOURCE, never in shipped public output: any asset served verbatim to end users (public HTML/CSS/JS, browser-rendered templates, static files) must NOT contain @aitri-trace comments, FR/UX/TC IDs, internal decision comments, or leftover debug logging (console.log/print). Keep traces in server-side/source files, or strip comments in a build step before serving — leaked traces hand the project's internal requirements map to anyone who views source. **When the source IS the served asset and there is no build step** (a static site, a single HTML file, a CLI script shipped as-is): put the traces in the test names / `@aitri-tc` markers and a sidecar (e.g. `TRACE.md` mapping FR → file/function), and record that choice in the build report's `technical_debt`-adjacent notes — both rules are satisfied, neither is violated.
 - Test paths and fixtures: use relative paths or `os.tmpdir()` — no hardcoded absolute paths with usernames or machine-specific routes
 
 ## CI/CD Deliverable (mandatory when NFR requires it)
@@ -131,6 +131,7 @@ You MUST verify ALL of the following before calling aitri {{SCOPE_VERB}}complete
   [ ] Tests pass — no failures, no skipped tests (use test_runner from manifest)
   [ ] technical_debt in manifest is complete — every simplification is declared
   [ ] All files listed in files_created exist on disk
+  [ ] Every file the build created or modified is listed in files_created / files_modified / test_files — a committed file no build report declares holds the reconcile baseline at approve
   [ ] No TODO/FIXME/PLACEHOLDER comments remain in production code
   [ ] When the project uses env-based config: .env.example includes all required environment variables (skip if none — or record its absence in technical_debt)
 
@@ -310,6 +311,7 @@ Before you report this build complete, if your environment supports independent 
 
 ## Human Review — Before approving phase 4
   [ ] All files listed in files_created exist on disk
+  [ ] The inverse too: every file the build touched is listed — approving seals the DECLARED files; an undeclared committed file is named at approve and holds the baseline
   [ ] technical_debt is complete — every simplification named, no generic entries like "none" or "n/a"
   [ ] No TODO/FIXME/PLACEHOLDER in production code
   [ ] .env.example covers all environment_variables listed in manifest

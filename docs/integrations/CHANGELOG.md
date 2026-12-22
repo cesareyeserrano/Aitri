@@ -18,6 +18,298 @@ A mixed upgrade (some additive, some breaking) is always `— breaking` — the 
 
 ---
 
+## v2.2.0 — 2026-12-22 — Stable promotion of rc.35; no contract change — additive
+
+The 2.2.0 line is promoted to stable. No schema, artifact, event, or command change relative
+to rc.35 — subproducts can treat `2.2.0` as equal to `2.2.0-rc.35`. Every entry of the line
+(rc.1–rc.35, below) is additive. Version headers across the five contract docs now read
+`v2.2.0+`.
+
+## v2.2.0-rc.35 — 2026-12-19 — `feature status --json` no longer counts drift against the feature's own baseline — additive
+
+Value change, no field added, removed or retyped. In `aitri feature status <name> --json`, `reconcile.uncountedFiles` is `null` (already a documented value: not measured) and no `aitri reconcile` next action is derived from it. Root `status --json`, the surface Hub polls, is unchanged.
+
+## v2.2.0-rc.34 — 2026-12-17 — `lastApprovedHashes` is also written by a cascade, for phases approved before rc.29 — additive
+
+No new field and no type change. `cascadeInvalidate` copies `artifactHashes[p]` into `lastApprovedHashes[p]` for every phase it resets that was still approved. A reader of `lastApprovedHashes` may see entries for phases approved before rc.29; the meaning (hash of the last approved content) is unchanged.
+
+## v2.2.0-rc.33 — 2026-12-17 — no contract change: approve screens say the success criteria and the debt sentences; a removed literal hit names the test file it left (WORKPLAN-1215 C2) — additive
+
+No `.aitri` field, no artifact field, no `status --json` change. `approve 4` prints each `technical_debt` entry's `substitution`/`reason`; `approve discovery` and `approve 1` print the `## Success Criteria` list items (seed / discovery); the reconcile `Impact (mechanical)` block annotates a `−` literal hit with the test file(s) it left. Prompts: `auditCoverage.md`, `requirements.md`, `reconcile.md`.
+
+## v2.2.0-rc.32 — 2026-12-16 — `events[]` retains approval-class events past the 20-cap (array may exceed 20); `approved` events carry `interactive` + `agent` (WORKPLAN-1215 B1) — additive
+
+`events` was documented as "max 20"; it is now 20 NON-approval events plus up to 60 `approved`/`rejected` events, time-ordered. A reader that slices the tail is unaffected; a reader that asserted `length ≤ 20` must relax it. New optional fields on `approved`: `interactive: boolean` (the approve call's stdin was a TTY — transport, not evidence of review; both ceilings stated in SCHEMA.md) and `agent: string`. No other field, no type change, no `status --json` change.
+
+## v2.2.0-rc.31 — 2026-12-16 — no contract change: the reconcile briefing and the `--resolve` screen gain an advisory `Impact (mechanical)` block (WORKPLAN-1215 A2) — additive
+
+No `.aitri` field, no artifact field, no `status --json` change. `aitri reconcile` output (a prompt, not a contract) now opens with measured impact facts — size, FRs named by touched `@aitri-trace` lines (with coverage ratio), TCs named by touched `@aitri-tc` markers, string literals removed/added by the diff that appear verbatim in 01/UX/03, FR delta since the phase-4 snapshot, verify freshness — computed by the read-only `lib/change-impact.js`. Nothing gates on them.
+
+## v2.2.0-rc.30 — 2026-12-16 — `reapprovalPending[p].cause`, `approved` event `via: "reconfirm"`, `status --json` phase `identicalToLastApproved`; `complete 5` / `approve 5` gate on `verifyPassed` (WORKPLAN-1215 A2) — additive
+
+- `.aitri#reapprovalPending[<phase>]` gains optional `cause: "edit" | "cascade" | "rederive"` — `"cascade"` marks a cascade-reset artifact completed with content that differs from its last approved version with no re-derivation since the cascade; `"rederive"` is left by `run-phase` on a re-derivation of a previously approved phase (`newHash: null`) and means "expected to differ" — NOT a pending re-approval of an edit. Readers that only test presence must now read `cause` to tell the two apart (a presence-only badge would flag every sanctioned re-derivation). ADR-097's "cleared by a `run-phase` re-derivation" becomes "replaced by the `rederive` marker when a last-approved hash exists".
+- `approved` event: new optional `via: "reconfirm"` when the approved artifact was byte-identical to its last approval after an upstream change. Never combined with `afterDrift` / `afterEdit`. Not recorded in `driftReapprovals` (it is not a drift).
+- `status --json` → each `pipelines[].phases[]` entry gains `identicalToLastApproved: boolean` (false when no `lastApprovedHashes` entry exists — never a false positive).
+- Gate semantics (no shape change): `complete 5` and `approve 5` now refuse when `verifyPassed !== true`, exactly as `run-phase 5` did. A consumer that drives the CLI through the amend route must run `verify-run` + `verify-complete` before completing/approving phase 5. `complete 5 --check` is exempt.
+
+## v2.2.0-rc.29 — 2026-12-16 — `.aitri` gains `reapprovalPending` and `lastApprovedHashes` (WORKPLAN-1215 A1) — additive
+
+- `.aitri#reapprovalPending` (`{ "<phase>": { at, prevHash, newHash } }`): written by `complete` when an approved artifact was edited in place and re-completed; consumed by `approve` (shows the diff), cleared by `approve`, `run-phase` of that phase, and the cascade for downstream phases.
+- `.aitri#lastApprovedHashes` (`{ "<phase>": "<sha256>" }`): the hash at the last approval; survives `cascadeInvalidate` (which still deletes `artifactHashes` for the reset phases). `complete` prints "byte-identical to the version last approved" when a cascaded artifact matches it.
+- No gate changes: approval proceeds exactly as before on both paths; the human is no longer blind on the `complete` path.
+
+## v2.2.0-rc.28 — 2026-12-16 — `fr_coverage` gains NFR entries; `complete 3` blocks on an acceptance criterion no TC references; NFR-targeted TCs need no story/AC (WORKPLAN-1215 C1) — additive
+
+- `04_TEST_RESULTS.json#fr_coverage[]`: `verify-run` (and the `tc verify` recompute) emit one entry per FR **and one per NFR that at least one TC targets** (`fr_id: "NFR-001"`). Same entry shape. A reader that joins on `functional_requirements` is unaffected; a reader that counts entries as "FRs" now counts targeted NFRs too. `verify-complete`'s MUST gate still reads MUST **FRs** only; Phase 5's claim-vs-evidence join is explicitly FR-only; the MUST-NFR line stays advisory.
+- `03_TEST_CASES.json` gate (`complete 3`): (a) a TC whose target (`requirement_id`/every `frs[]`) is an NFR is exempt from `user_story_id`/`ac_id`; (b) when Phase 1 declares structured AC ids, every declared id must be referenced by ≥1 TC — the same predicate `verify-complete` reports as `untested` in `ac_coverage` (`lib/requirements.js#untestedAcIds`, shared). A sealed plan with an unreferenced AC now blocks at `complete 3` on re-run (observed in 4 canary features sealed before the rc.49 AC gate); `adopt --upgrade` reports phase 3 as invalidated by gate evolution for them.
+- `ac_coverage[].status`: `untested` is now computed by that shared predicate; a criterion a TC references whose test did not run reads `uncovered` (unchanged meaning, one source).
+
+## v2.2.0-rc.27 — 2026-12-16 — the consumer-facing `03_TEST_CASES` projection forwards `frs`/`automation`/`manual_reason`/`downgraded_from`/`stub`; `run-phase` prints a size line (WORKPLAN-1215 DV) — additive
+
+- No artifact or `.aitri` contract changes. Briefing TEXT only: `extractTestIndex` (the projection run-phase hands phases 4/5/review) now carries the optional TC fields above when present; the build briefing's Test Authorship Lock lists `id (FR[, FR…])` without the title. `reconcile`'s own compact projection is unchanged.
+- `run-phase <phase>` prints one stderr line: `[aitri] briefing: N KB — inputs as injected: <artifact> N KB, …`. Informational.
+
+## v2.2.0-rc.26 — 2026-12-16 — `feature status --json` next actions are feature-scoped; verify summary skip label reworded (WORKPLAN-1215 D-batch text) — additive
+
+- `aitri feature status <name> [--json]`: `nextActions[].command` for the feature's own rungs now carries the feature prefix (`aitri feature complete <name> 3`); before, the snapshot built from the feature dir emitted root-shaped commands. Root `status --json` (Hub's polling surface) is unchanged. Project-level commands (`reconcile`, `resume`, `validate`) are not rewritten.
+- `verify-run` summary line: "N no marker detected" → "N not detected in runner output — name the test after its TC id, or pass --results". The artifact field `summary.skipped_no_marker` keeps its name (contract).
+- Templates/personas only (no contract): discovery wording (`the seed brief`), UX/build imperatives conditional on a visual layer, @aitri-trace no-build case, deploy "constraint ≠ debt", AGENTS.md parallel-branch merge guidance (M4b).
+
+## v2.2.0-rc.25 — 2026-12-16 — `.aitri` gains `driftReapprovals[]` and `securityAuditReqHash`; `status --json` discovery entry gains `handoff`; `--flag=value` accepted everywhere (WORKPLAN-1215 D-batch logic) — additive
+
+- `.aitri#driftReapprovals` (`[{ phase, at }]`, one entry per phase, cap 50): first-class record of re-approvals after drift; a cascade that re-opens the phase removes its entry; `status`/`resume` read it, falling back to `events[]` `approved`+`afterDrift` for older projects.
+- `.aitri#securityAuditReqHash` (sha256 of `01_REQUIREMENTS.json` at `audit security` invocation): the security-audit freshness signal, replacing the mtime comparison in `resume` (a clone/checkout re-fired the nudge). Legacy timestamp-only stamps read "audited, not fresh" once.
+- `status --json#pipelines[].phases[]`: the `discovery` optional entry MAY carry `handoff: "ready" | "blocked"`. `nextActions`: a `blocked` handoff puts `aitri complete discovery` ("waiting on the client") on top while no core phase is approved; Phase 1 is not proposed in that state.
+- `04_TEST_RESULTS.json#results[]`: a TC marked `automation: manual` in the plan that the runner reported as `pass`/`fail` now carries the RUNNER's status (was forced to `manual`), with a note naming the stale plan field; a runner `skip` keeps `manual`; an id another pipeline also plans is never credited. A fresh `fail` over an earlier manual pass carries `downgraded_from: { status, verified_manually: true, at }`. `verify-run` prints the list. Pre-rc.25 readers that assumed manual-planned TCs are always `status: "manual"` must read the status.
+- `verify-complete` failing-TC refusal MAY append `↳ also planned by <pipeline>` under an id another pipeline plans (ADR-092 collision). Text only; gate unchanged.
+- CLI flag parsing (one reader, `lib/flags.js`, used by the dispatcher, `feature <verb> <name> …`, `bug`, `review`): `--flag=value` accepted; a space-form value that starts with `--` is treated as MISSING (fails closed, stderr note) instead of being returned as a value — closes the FB-BACKLOG-AMEND-0909 misroute (`add --problem "--files"` wrote the wrong field).
+- Discovery validator: the `Evidence gaps:` bullet block is reported whole (was: first line only).
+
+## v2.2.0-rc.24 — 2026-12-16 — `approve 4` holds the reconcile baseline over committed files the build report does not declare; `approved` event gains `baselineHeld` (WORKPLAN-1215 D1 / FB-LAB-1209) — additive
+
+- `.aitri.local#reconcileState` (per-machine): no shape change. **Semantic:** `approve 4` no longer stamps `resolved @ HEAD` unconditionally — it leaves the object untouched when a committed behavioral file since `baseRef` is not declared in `04_BUILD_REPORT.json`. A consumer that watched the baseline jump to HEAD at every build approval will now see it stay put (and `status: "pending"` + `pendingFiles` survive) until `reconcile --resolve` or a pipeline route. Fresh-clone / first-approval behaviour unchanged.
+- `events[]`: the `approved` event for phase 4 MAY carry `baselineHeld` / `baselineUnreachable` (own baseline) and `rootBaselineHeld` / `rootBaselineUnreachable` (root baseline on a feature approve). Optional, additive.
+- **`cascadeInvalidate` no longer deletes `reconcileState`** (was the sixth wiped field, SCHEMA.md "Cascade invalidation"). The five verify fields still go. A reader that inferred "build approved" from the baseline's presence must read `approvedPhases`.
+- Declared paths are read up to the first ` (` / ` —` (real reports annotate: `"src/x.css (FR-801 …)"`). The declaration set is the union of every pipeline's `04_BUILD_REPORT.json` (root + features) **whose report file changed since the baseline being judged** — a report the baseline already sealed does not count, the approving one included. mtime (non-git) baselines: stamp stays unconditional.
+- `status --json#nextActions`: the root `aitri reconcile` / `aitri reconcile --resolve` rungs are emitted only while phase 4 is approved (they were unreachable mid-rebuild before rc.24 because the cascade deleted the state).
+- `lib/reconcile-patterns.js#isFeaturePipelineArtifact`: `features/<n>/.aitri.local` / `.aitri.lock` / `.aitri.bak` now classify as Aitri state (they matched only `.aitri` and `.aitri/` before). Readers that re-implement the filter should mirror it: an off-pipeline file count can only go DOWN.
+
+## v2.2.0-rc.23 — 2026-09-28 — `.aitri` gains `frContentSnapshots` (per-phase, per-FR content hash) so a re-derivation can name a MODIFIED FR (FB-SCOPE-CHANGE-0914 Cause C) — additive
+
+**New optional shared field** `frContentSnapshots: { "<phase>": { "<FR-id>": "<16-hex>" } }`, written
+on the same downstream `approve` that writes `frSnapshots`. The hash covers the FR object and the
+user stories linked to it by `requirement_id` (their acceptance criteria included), serialized with
+sorted keys so a re-saved file hashes the same. Readers that ignore it keep working; `frSnapshots`
+is unchanged (`array<string>` — its element type could not change, hence the new field).
+
+## v2.2.0-rc.21 — 2026-09-28 — `04_TEST_RESULTS.json#exit_code` / `e2e_exit_code` become gating: a non-zero exit with zero parsed failures is a red run that `verify-complete` refuses (VERIFY-EXIT-GATE-0928, ADR-095) — additive
+
+**No field changed shape; the SEMANTIC of two existing fields changed.** Since rc.43 / rc.171 the
+contract said `exit_code` and `e2e_exit_code` were "informational, never a gate — Aitri keys
+pass/fail on parsed TCs". **Now: a numeric non-zero value while `summary.failed === 0` is a red
+run** — `verify-run` resets `verifyPassed`, `verify-complete` refuses to seal, the next-action
+ladder routes to `verify-run`, and the root run does not cover sibling features (ADR-093 blanket).
+Exemption: a threshold coverage gate row with `status: "fail"` explains the RUNNER's exit (Aitri
+instrumented it). `null` (all-manual) and an absent `e2e_exit_code` (killed e2e, recorded as
+`e2e_run`) are not applicable. Marked additive because no reader's shape changes and Hub reads
+neither field; a reader that derived "sealable" from `summary` alone must now also read the two
+exits (or simply trust `verifyPassed`, which already folds them). No new `.aitri` field: the
+downgrade hatch was deliberately NOT built (ADR-095 records the trigger and its shape).
+
+## v2.2.0-rc.20 — 2026-09-28 — `reconcile-pending` event gains `verifyPassedKept: true` when the verify verdict already certifies the drift (FB-VERIFY-COST-0914) — additive
+
+**New optional event field.** The `reconcile-pending` event (transition into pending, and drift
+growth while pending) now carries `verifyPassedKept: true` when a `verifyPassed` verdict survived:
+its `verifyRanRef` is `fresh` for HEAD (no behavioral diff `verifyRanRef..HEAD`, not dirty-stamped —
+the rule `verify-complete` applies at the seal; a `dirty` verdict is cleared), so every drifted file
+was already inside the certified tree. Not a schema change but a gate change worth knowing:
+`reconcile --resolve` now refuses a `stale`/`unreachable`/`dirty` verdict itself (ADR-094), so a
+reader must not infer "resolved" from `verifyPassed` alone. In that case `verifyPassed` and `verifySummary` are left untouched. `verifyPassedCleared`
+keeps its meaning and never co-occurs with `verifyPassedKept`. Git baselines only — the mtime
+method (no ref binding) still clears unconditionally, exactly as before. Readers that only look
+for `verifyPassedCleared` keep working; a reader that inferred "pending ⇒ verdict cleared" must
+now read the flag instead.
+
+## v2.2.0-rc.18 — 2026-09-15 — root `04_TEST_RESULTS.json` gains `pipelines_observed`; a sealed feature the root run covers loses its re-verify rung (VERIFY-FANOUT-0915, ADR-093) — additive
+
+**New optional field, root scope only.** `04_TEST_RESULTS.json#pipelines_observed` — an object
+keyed by feature name, `{ planned, seen, missing, failed, collisions, failed_ids?, missing_ids? }`.
+A project's runner is normally its whole suite, so a root `verify-run` already executes every
+feature's tests; it parsed their ids and discarded them. This records what it saw. `seen` counts
+a **pass** and nothing else, ids match exactly (no case fallback), TCs the sibling planned as
+`manual` or already accepted as `verified_manually` are excluded from `planned`, and the field is
+**absent** on feature-scope runs, on all-manual runs, when the e2e dispatch was killed or its
+output was not fully captured, and when no sibling has an automated plan. It is bound by
+`.aitri#verifyResultsHash` like the rest of the file. **Nothing gates on it.**
+
+**Behavioral change readers may notice:** `status --json#nextAction` and the priority-5 ladder no
+longer emit `aitri feature verify-run <name>` for a sealed feature whose automated tests the root
+run saw pass at HEAD (see STATUS_JSON.md's ladder table). The feature's own `verify.status`,
+`refState` and seal are unchanged, `feature verify-complete` still refuses a stale ref, and the
+deploy gate still reads root only. No shape change to `status --json` or `validate --json`: the
+coverage state lives on the internal snapshot entry and is rendered in the text surfaces only.
+
+## v2.2.0-rc.15 — 2026-09-11 — `.aitri#verifyRanRef` is the commit `verify-run` STARTED on; `verifyRanDirty` covers both ends of the run (VERIFY-REF-PRERUN-0911, ADR-085 Addendum 2) — additive
+
+No shape change, no new field. `verifyRanRef` used to be read after the runner, the e2e
+auto-run and the quality gates, so a commit made while `verify-run` was running was stamped
+as the certified commit although nothing ran against it. From rc.15 it is the HEAD read
+before any dispatch — the value now matches its documented meaning ("the code tree it
+certified"). `verifyRanDirty` is `true` when uncommitted behavioral changes existed at the
+start OR the end of the run, or when git could not be read at one of them (was: end only).
+Readers need no change. A reader deriving
+freshness from these fields may see `stale`/`dirty` where an older CLI's stamp read `fresh`
+— the older reading was the defect.
+
+## v2.2.0-rc.14 — 2026-09-09 — `status --json` gains `bugs.active` / `bugs.fixed`; `BUGS.json` items gain `log[]`; `.aitri.local#sessionContext.stateAtSave` (BUG-STATE-VISIBLE-0909, ADR-091) — additive
+
+`status --json` → `bugs` (all optional for old readers):
+- `active`: number — bugs whose status is `open` or `in_progress` (case-folded). This is what
+  the deploy gate can block on and what `openIds` already listed.
+- `fixed`: number — bugs whose status is `fixed` (developer's claim, awaiting verification).
+- `open` is **unchanged**: still `open|in_progress|fixed` (i.e. `active + fixed`), kept for
+  compatibility. Documented explicitly now; a reader that wants "still broken" should read
+  `active`, a reader that wants "awaiting verification" should read `fixed`. Hub note: Hub's
+  direct `BUGS.json` reader counts `open` as status==='open' only — a third definition; none
+  of the three changed here.
+
+`BUGS.json` (root and every feature scope), per bug, optional:
+- `log`: array of `{ at: ISO8601, text: string }`, append-only, written by `aitri bug note
+  <id> --text` and by `aitri bug update --severity` (which journals `"severity <old> → <new>[:
+  reason]"`). File order is the record. Same name and shape as the backlog `log[]` (rc.13).
+- `updated_at` is now also stamped by `note`/`update` (was: fix/verify/close only).
+- `bug fix` on a bug already in status `fixed` **refuses** (previously re-stamped
+  `fix_commit_sha`/`fix_at`); `bug update --tc` sets `tc_reference` without touching them.
+
+`.aitri.local` → `sessionContext` (per-machine, gitignored), optional:
+- `stateAtSave`: `{ activeBugs: N, fixedBugs: N, openBacklog: N }` — the snapshot counts at the
+  moment `aitri checkpoint --context` wrote the narrative. `resume` diffs them against the live
+  snapshot to flag the narrative as stale by content. Display-only; absent on older narratives.
+
+Observable text changes (not contract): `status` bugs line, `validate` bug warning, `resume`
+sections ("Open Bugs" now active-only; new "Fixed Bugs — awaiting verification"; "Session
+Context" moved to just before "Next Action"; `(stale)`/`(unreachable)`/`(dirty)` on verify
+lines), `feature verify-complete` seal advisory. Consumers parsing text output (none known —
+Hub reads `--json`) should re-check.
+
+## v2.2.0-rc.13 — 2026-09-09 — `BACKLOG.json` items gain `log[]` + `updatedAt`; two new verbs `note` / `update` (FB-BACKLOG-AMEND-0909, ADR-090) — additive
+
+`BACKLOG.json` (root and every feature scope), per item, both optional:
+- `log`: array of `{ at: ISO8601, text: string }`, append-only, written by `aitri backlog note <id> --text`. File order is the record — readers should render in file order, not re-sort. Note the name: `log` (array of objects), deliberately not `notes`, which is a **string** on `04_TEST_RESULTS.json` results.
+- `updatedAt`: ISO8601, stamped by `note` and by `aitri backlog update <id> --<field>` (sets `title/priority/problem/fr_id/files/behavior/decisions/acceptance` in place; never `status`).
+
+No existing field changes type or meaning. `status` semantics are unchanged (anything other than case-folded `closed` is open) — the CLI now warns on stderr when a file carries a status it does not write, and every mutator refuses to write over an unparseable file (previously `add` overwrote it). Hub's generic JSON reader needs nothing; a field-level reader may show `log` as a per-item journal.
+
+## v2.2.0-rc.12 — 2026-09-09 — a generated `features/INDEX.md` appears in the project tree (FEATURE-INDEX-0909, ADR-089) — additive
+
+No schema, artifact, `.aitri` or `status --json` change. Informational for subproducts that
+walk the project tree: `<layoutRoot>/features/INDEX.md` (contained layout) or
+`features/INDEX.md` (flat) is a **generated, gitignored markdown view** of feature creation
+order, written by `aitri status` (text mode only — `--json` never writes), `aitri resume` and
+`aitri feature init`. It is not a feature and not an artifact: feature discovery is by
+directory + `.aitri`, and a reader that enumerates `features/` must skip non-directories
+(Aitri's own discovery already does). Do not parse it — `status --json features[].createdAt`
+(v2.2.0-rc.2+) is the contract for the same information.
+
+## v2.2.0-rc.11 — 2026-09-08 — off-pipeline drift detection is path-frame correct: Aitri's own files are never counted, whatever the layout (RECONCILE-FRAME-0908, ADR-085 Add.1) — additive
+
+No field, type, or shape changed. What changed is the VALUE two documented surfaces
+carry when the project root is not the git repo root — a monorepo subdir, or a feature
+pipeline under `aitri/features/<name>/`.
+
+- **`status --json` `reconcile.uncountedFiles`** — git answers in repo-relative paths
+  while the exclusion filters (`spec/`, `.aitri`, `node_modules/`, the allowlist) match
+  paths relative to the PROJECT root. Where the two frames diverged, Aitri's own `.aitri`
+  and spec artifacts were counted as project drift, so the count never reached zero and
+  the priority-4 `aitri reconcile` next-action never cleared. It is now normalized against
+  `git rev-parse --show-prefix` before filtering. Projects at the repo root are
+  byte-identical (empty prefix).
+- **`.aitri.local` `reconcileState.pendingFiles`** — entries inside the project subtree
+  are now PROJECT-relative in all layouts (previously repo-relative when the frames
+  diverged); an entry OUTSIDE the project subtree (parent code seen from a feature, a
+  monorepo sibling) is repo-relative anchored with git's `:/` pathspec prefix, e.g.
+  `:/packages/ui/b.js` — treat entries as git pathspecs from the project dir, not as
+  filesystem paths. New additive sibling **`reconcileState.pendingFilesFrame`**
+  (`"pipeline"`) marks a set written in this frame; a set without it predates rc.11 and is
+  used for growth detection only where the frames coincide (project at the repo root).
+  Per-machine and explicitly not read by subproducts; recorded for completeness.
+- All path-yielding git calls now use `-z`: a non-ASCII path (`café/`) previously arrived
+  C-quoted from `git diff --name-only` and defeated the exclusion filters at the repo root
+  too — `uncountedFiles` over-counted Aitri's own files under such a feature.
+
+Readers need no change. A reader that had been treating a stuck non-zero `uncountedFiles`
+as normal will simply see it reach zero.
+
+## v2.2.0-rc.10 — 2026-09-03 — `04_TEST_RESULTS.json` gains `timings`; `quality_gates[]` gains `duration_ms` (DISPATCH-PIPE-0903 / COST-VISIBILITY-0903, ADR-088) — additive
+
+Three additive read-only fields on `04_TEST_RESULTS.json`. **`e2e_output_incomplete`**
+(`true`, absent otherwise) — the e2e auto-run finished but its output was not fully seen
+(past the read cap, or unreadable), so TCs outside the captured window record as `skip`
+and still block; it preserves provenance that pre-rc.10 arrived as an `e2e_run` kill
+record. Plus **`timings`**
+(`{ runner_ms?, e2e_ms?, gates_ms?, total_ms }`, wall time per dispatch stage in ms —
+`e2e_ms` only when the Playwright auto-run dispatched) and **`quality_gates[].duration_ms`**
+(per-gate wall time). Nothing gates on either; they exist because a verify-run that
+executes the same e2e suite twice — once as the auto-run, once as a declared gate — was
+invisible in a pass/fail summary. Readers that ignore both are unaffected.
+
+Behavioral note for consumers reading verification outcomes (no schema change): every
+child dispatch — test runner, Playwright auto-run, quality gates — is now captured to a
+temp FILE instead of a pipe. This removes two kill causes that were Aitri's own and that
+consumers saw as verification results: (1) a background process the suite leaves running
+held the inherited pipe, so `spawnSync` returned only at the timeout and a FINISHED run was
+recorded as a killed dispatch with its e2e TCs `skipped` (a green run that accredited
+nothing); (2) output volume past the pipe ceiling killed the child mid-run — the gates were
+still on Node's 1 MiB default, so a merely verbose gate was recorded `error` for a check
+that never failed. Expect FEWER `e2e_run.status: "killed"` records and fewer `error` gates,
+with the same exit-code judging as before. Rigor is unchanged in the other direction: a
+real failure still fails, a timeout kill is still a kill, and a log past the read cap still
+refuses (no partial credit).
+
+## v2.2.0-rc.7 — 2026-08-05 — the verify verdict binds to the code tree it certified: `verifyRanRef`/`verifyRanDirty` in `.aitri`, `verify.refState` in `status --json` (MULTI-TEAM-0722 / ADR-085) — additive
+
+Two additive shared `.aitri` fields, stamped by `verify-run` on git projects:
+`verifyRanRef` (commit SHA the run executed at) and `verifyRanDirty` (uncommitted
+behavioral changes at run time). The snapshot derives `verify.refState`
+(`fresh|stale|dirty|unreachable|unbound`), exposed additively on the `status --json`
+verify entry. Behavioral semantics consumers should know: `stale` (behavioral code
+changed since the run — e.g. a MERGE window or any post-verify commit) and
+`unreachable` (certified commit gone — rebase/squash) now BLOCK `verify-complete` and
+add deploy reasons `verify_stale_ref` / `verify_ref_unreachable`; `dirty` is a
+non-portable warning; `unbound` (non-git, or stamps from pre-rc.7 CLIs) degrades to
+pre-rc.7 behavior — old projects and old readers keep working unchanged. Closes the
+reproduced false-pass where a merged, never-verified tree read "deployable Ready"
+(study: `_multi-team-study-0804.md`, R3).
+
+## v2.2.0-rc.2 — 2026-07-30 — `status --json` `features[]` gains `createdAt` (FEATURE-ORDER-0729) — additive
+
+`featureSummaries` never exposed creation time although every feature's `.aitri` records
+it (`feature create`, since the field exists). New additive `features[].createdAt`
+(ISO string | null — null on pre-createdAt features). Consumers can render creation
+order / a feature timeline. Text `status` now sorts the Features section chronologically
+within each attention rank, prefixes a render-derived creation ordinal `#N` (nothing
+stored — no ids in names, no renumbering), and shows `created MM-DD` plus
+`verified MM-DD` (from `verifyRanAt`) as the implementation-recency proxy. No `.aitri`
+schema change.
+
+## v2.2.0-rc.1 — 2026-07-30 — `00_DISCOVERY.md` may carry an optional `## Resolutions` section (DISCOVERY-DIALOGUE-0724) — additive
+
+The discovery briefing now runs an elicitation protocol (reason → logic check → iterate)
+and instructs the agent to record every conversation-resolved contradiction/decision in a
+`## Resolutions` section of `00_DISCOVERY.md` (one line each, optionally marked
+`supersedes IDEA.md §X`). Contract impact:
+
+- **Optional section, honor-system** — no validator change; readers that don't know the
+  section keep working (it's ordinary markdown between the existing required sections).
+- Semantics for readers: `## Resolutions` is the user-validated decision log of the
+  discovery conversation, newer than `IDEA.md` (which is never edited — archived seed).
+  Pipeline scope: Phase 1 consumes the discovery artifact on its FIRST run only; once
+  `01_REQUIREMENTS.json` exists it is the requirements SSoT (re-runs do not re-read
+  discovery, and re-running discovery cascades nothing downstream).
+- No `.aitri` schema change. Briefing-side only: discovery re-runs now inject the prior
+  `00_DISCOVERY.md` (and any `rejections.discovery` feedback) into the new briefing —
+  internal prompt behavior, no reader impact.
+
 ## v2.1.0-rc.9 — 2026-07-22 — release identity becomes honest: optional `05_TRACEABILITY.json#version_source`, `status --json` gains `release`, approve-5 event carries the sealed version (RELEASE-VERSION-0722, ADR-083) — additive
 
 `05_TRACEABILITY.json#version` was required since the artifact existed but write-only
@@ -171,7 +463,7 @@ Nothing previously documented changed shape; readers that implemented against th
 
 ## v2.0.0-rc.151 (2026-07-04) — `BUILD_PLAN.md` documented as an off-pipeline working file (Phase 4 plan-first protocol) — additive
 
-- **`BUILD_PLAN.md`** (new, off-pipeline, agent-authored markdown) — the Phase 4 briefing now instructs a plan-first build: the agent writes FR clusters + order + per-cluster status to `<artifactsDir>/BUILD_PLAN.md` and maintains it during the build. Same class as `AUDIT_REPORT.md`: no schema, nothing validates it, it is NOT in the artifact chain. Old readers are unaffected (a new optional file); a reader that wants to render build progress may parse it as free markdown. No `.aitri` schema change, no existing artifact shape change. ([ADR-071](../DECISIONS.md))
+- **`BUILD_PLAN.md`** (new, off-pipeline, agent-authored markdown) — the Phase 4 briefing now instructs a plan-first build: the agent writes FR clusters + order + per-cluster status to `<artifactsDir>/BUILD_PLAN.md` and maintains it during the build. Same class as `AUDIT_REPORT.md`: no schema, nothing validates it, it is NOT in the artifact chain. Old readers are unaffected (a new optional file); a reader that wants to render build progress may parse it as free markdown. No `.aitri` schema change, no existing artifact shape change. ([ADR-071](../archive/DECISIONS-2.0.md))
 
 ## v2.0.0-rc.149 (2026-07-03) — state integrity: refuse-don't-reset everywhere; bug-fix evidence contract (UPLAN-0703 Phase B, B4–B8) — breaking
 
@@ -184,7 +476,7 @@ Mixed upgrade — the stricter marker wins. The breaking pieces are CLI-contract
 - **Behavior (B4): an unreachable reconcile baseline refuses** ("cannot compare" + `--init` recovery, which now allows re-baselining over an unreachable ref) instead of reporting a false "no changes detected"; **entering** pending (the transition only — a re-run against the same drift neither re-clears nor re-appends, so a verify that postdates the drift survives) **clears `verifyPassed`**, so `reconcile --resolve`'s tests-passing gate requires a verify that postdates the drift. New additive event value `"reconcile-pending"` (documented in SCHEMA.md), emitted once per transition.
 - **Additive (B7): new `health.deployableReasons` type `artifact_missing`** — an approved core phase whose artifact is absent from disk blocks deploy (approval state and disk truth are now both consulted); surfaces as a priority-2 next-action. Old readers ignore unknown reason types. See [STATUS_JSON.md](./STATUS_JSON.md).
 
-([ADR-070](../DECISIONS.md))
+([ADR-070](../archive/DECISIONS-2.0.md))
 
 ## v2.0.0-rc.148 (2026-07-03) — verify-complete now REQUIRES the run-binding stamp; additive `resultsBinding` on status/validate JSON (UPLAN-0703 Phase B, B1–B3) — breaking
 
@@ -198,16 +490,16 @@ Mixed upgrade — the stricter marker wins. The breaking piece is the deploy-gat
   - New `health.deployableReasons` types `results_tampered` / `results_missing` (root) and `feature_results_tampered` (a terminal feature — 5/5, verify passed — whose results file was edited or removed after its run; carries a `features: string[]` list like `feature_verify_failed`). The deploy gate blocks when `verifyPassed` is sticky-true but the results evidence no longer matches its run. Old readers that switch on reason `type` ignore unknown types (additive).
   - `hashResultsFile` canonicalization now also strips per-line trailing whitespace (a trim-trailing-whitespace format hook is no longer reported as tampering). Hash-stable for standard JSON output; a re-indent still mismatches (recovered by one `verify-run`).
 
-Honest ceiling (unchanged): these bind the results file to a recorded run; an agent that rewrites BOTH the file and `.aitri#verifyResultsHash` is not stopped (`.aitri` is writable). They raise the forgery cost from a trivial/accidental pass to a deliberate edit of a state field the agent is never told to touch — not unforgeability. ([ADR-069](../DECISIONS.md))
+Honest ceiling (unchanged): these bind the results file to a recorded run; an agent that rewrites BOTH the file and `.aitri#verifyResultsHash` is not stopped (`.aitri` is writable). They raise the forgery cost from a trivial/accidental pass to a deliberate edit of a state field the agent is never told to touch — not unforgeability. ([ADR-069](../archive/DECISIONS-2.0.md))
 
 ## v2.0.0-rc.146 (2026-07-03) — `04_BUILD_REPORT.json#test_runner_timeout_ms` (new optional field); a killed runner no longer flips `verifyPassed` — additive
 
 - **`04_BUILD_REPORT.json#test_runner_timeout_ms`** (new, optional, positive number) — per-project ceiling in ms for the automated test run before `verify-run` kills it as hung. Default `900000` (15 min). Old readers ignore it; a reader that surfaces build-report config should carry it. A slow suite raises it.
-- **Behavior (no schema shape change): a runner *killed* — timeout, capture-buffer overflow, or OS signal — is now reported as "did not finish" and does NOT write `04_TEST_RESULTS.json` nor flip `verifyPassed`.** Previously only a missing binary (ENOENT) was treated this way; a timeout/buffer kill fell through and persisted a degraded/partial result, surfacing a *phantom regression* on a healthy-but-slow (or verbose) suite. A clean non-zero exit is still a real test failure and is persisted as before. No field shape changed — readers of `04_TEST_RESULTS.json` see fewer spurious `verifyPassed:false` states, never a new one. ([ADR-068](../DECISIONS.md))
+- **Behavior (no schema shape change): a runner *killed* — timeout, capture-buffer overflow, or OS signal — is now reported as "did not finish" and does NOT write `04_TEST_RESULTS.json` nor flip `verifyPassed`.** Previously only a missing binary (ENOENT) was treated this way; a timeout/buffer kill fell through and persisted a degraded/partial result, surfacing a *phantom regression* on a healthy-but-slow (or verbose) suite. A clean non-zero exit is still a real test failure and is persisted as before. No field shape changed — readers of `04_TEST_RESULTS.json` see fewer spurious `verifyPassed:false` states, never a new one. ([ADR-068](../archive/DECISIONS-2.0.md))
 
 ## v2.0.0-rc.142 (2026-06-30) — ratify structured-AC shape `{id,given,when,then}`; `BUGS.json#resolution` now populated — additive
 
-- **`01_REQUIREMENTS.json#user_stories[].acceptance_criteria`** is now documented canonically as `{ id, given, when, then }` ([ADR-064](../DECISIONS.md)) — the SPEC-SEALED form the template emits. The legacy `{ id, text }` / `{ id, description }` still validate and join, because **only `id` is the join key**; no artifact in the wild breaks. `04_TEST_RESULTS.json#ac_coverage` entries are unchanged (`{ ac_id, fr_id, tests_*, status }`) and never carried the criterion text (the vestigial `text` read was removed).
+- **`01_REQUIREMENTS.json#user_stories[].acceptance_criteria`** is now documented canonically as `{ id, given, when, then }` ([ADR-064](../archive/DECISIONS-2.0.md)) — the SPEC-SEALED form the template emits. The legacy `{ id, text }` / `{ id, description }` still validate and join, because **only `id` is the join key**; no artifact in the wild breaks. `04_TEST_RESULTS.json#ac_coverage` entries are unchanged (`{ ac_id, fr_id, tests_*, status }`) and never carried the criterion text (the vestigial `text` read was removed).
 - **`BUGS.json#bugs[].resolution`** is now populated by `aitri bug fix --resolution` / `aitri bug close --resolution` — previously seeded `null` and never written by any command. Additive: old readers ignore it; a reader that surfaces it gets a value only when the operator supplied one.
 
 ## v2.0.0-rc.141 (2026-06-30) — document three fields that shipped + were consumed but were absent from the schema (connectivity audit) — additive
@@ -362,7 +654,7 @@ A line-by-line audit of these five documents against the code. No schema or beha
 
 Readers that implemented against the previous text: the only semantic surprises were under-documentation (more fields/triggers exist than documented) — nothing previously documented was removed or changed shape.
 
-## v2.0.0-rc.83 (2026-06-12) — `aitri audit security` + `securityAuditLastAt` ([ADR-051](../DECISIONS.md)) — additive
+## v2.0.0-rc.83 (2026-06-12) — `aitri audit security` + `securityAuditLastAt` ([ADR-051](../archive/DECISIONS-2.0.md)) — additive
 
 - New `.aitri` shared field `securityAuditLastAt` (ISO 8601, default absent) — timestamp of the last `aitri audit security` invocation. Optional; old readers unaffected. Documented in SCHEMA.md.
 - `AUDIT_REPORT.md` gains an optional "### Security" section (RQ-SEC remediation requirements + a proposed quality_gate verification script). Documented in ARTIFACTS.md.
@@ -374,7 +666,7 @@ Readers that implemented against the previous text: the only semantic surprises 
 - The `files_changed` field of a closed bug (BUGS.json) now excludes more Aitri-owned paths: in addition to the artifacts dir and `.aitri`, it now also excludes the contained-layout container, `node_modules/`, and feature sub-pipeline artifacts (it routes through the shared `isAitriStatePath`). Consumers that read `files_changed` as "the source files a bug's fix touched" get a cleaner list; no field shape change. Documented in ARTIFACTS.md.
 - No schema-shape changes in rc.81/rc.82 — both were behavior/robustness fixes on the rc.78 migration and rc.80 seed lifecycle (the `archive/` move on the upgrade path, layout-aware orphan-seed absorption, feature-scope ref classification). The `archive/` folder and `layout_migrated` event introduced rc.78–80 remain as documented.
 
-## v2.0.0-rc.80 (2026-06-12) — seed briefs archived (not deleted) at approve 1; feature seeds read directly ([ADR-050](../DECISIONS.md)) — additive
+## v2.0.0-rc.80 (2026-06-12) — seed briefs archived (not deleted) at approve 1; feature seeds read directly ([ADR-050](../archive/DECISIONS-2.0.md)) — additive
 
 - At approve of Phase 1, the seed file now MOVES to `archive/` inside its unit instead of being deleted. `01_REQUIREMENTS.json#original_brief` is written exactly as before — readers of that field are unaffected. Readers that inferred pipeline state from the seed file's ABSENCE should rely on `original_brief`/approvedPhases instead (the documented signals).
 - Features no longer get a materialized `IDEA.md` copy; their seed is `FEATURE_IDEA.md` end-to-end.
@@ -385,7 +677,7 @@ Readers that implemented against the previous text: the only semantic surprises 
 - **`aitri adopt --upgrade --layout`** — opt-in migration of a legacy flat project to the contained layout. After it runs, the project's `.aitri` carries `layoutRoot: "aitri"` and `artifactsDir: "aitri/product/spec"`, and every Aitri-owned path moves under `aitri/` (features wholesale; feature configs unchanged). Readers that follow the rc.76 rules (build paths from `artifactsDir`/`layoutRoot`, never hardcode) need no change. A `layout_migrated` event is appended to `events[]` (new event type — additive; readers must tolerate unknown event types, per the existing events contract).
 - **`adopt apply` / `adopt apply --from` now create contained projects** (`layoutRoot: "aitri"`, `artifactsDir: "aitri/product/spec"`) — previously `"spec"`. The legacy guard is unchanged: projects with artifacts at the root are routed to `--upgrade` and keep `""`.
 
-## v2.0.0-rc.76 (2026-06-11) — contained project layout (LAYOUT-1): new `.aitri#layoutRoot` field, new default `artifactsDir` value ([ADR-049](../DECISIONS.md)) — additive
+## v2.0.0-rc.76 (2026-06-11) — contained project layout (LAYOUT-1): new `.aitri#layoutRoot` field, new default `artifactsDir` value ([ADR-049](../archive/DECISIONS-2.0.md)) — additive
 
 New projects created by `aitri init` group everything Aitri-owned under one container:
 `aitri/product/{IDEA.md, idea_context/, spec/}` + `aitri/BACKLOG.md` + `aitri/features/<name>/`.
@@ -398,7 +690,7 @@ New projects created by `aitri init` group everything Aitri-owned under one cont
 - `IDEA.md`, `idea_context/`, `BACKLOG.md` locations for contained projects: under the container as above. Readers that reference them should resolve via `layoutRoot` (`<layoutRoot>/product/IDEA.md` etc.).
 - `aitri adopt` still produces the flat layout in rc.76 (it operates on existing codebases); it moves to the contained layout together with the opt-in legacy migration in a later rc.
 
-## v2.0.0-rc.75 (2026-06-10) — new `.aitri#coverageAuditLastAt` field + `audit coverage` sub-command + AUDIT_REPORT "Requirements Coverage" section ([ADR-048](../DECISIONS.md)) — additive
+## v2.0.0-rc.75 (2026-06-10) — new `.aitri#coverageAuditLastAt` field + `audit coverage` sub-command + AUDIT_REPORT "Requirements Coverage" section ([ADR-048](../archive/DECISIONS-2.0.md)) — additive
 
 - **`.aitri#coverageAuditLastAt`** (shared, committed) — ISO timestamp of the last `aitri audit coverage` run. Old readers ignore it; it only drives the `resume` coverage nudge. Hub-safe.
 - **`aitri audit coverage`** — a new audit sub-command: an independent idea→FR completeness audit (does every client request map to an FR?). Off-pipeline, advisory; does not gate.
@@ -728,7 +1020,7 @@ The next-actions ladder (consumed indirectly by subproducts via `aitri status --
 
 ## v2.0.0-alpha.27 (2026-05-03) — `aitri approve 1` pre-flight scan (producer-side IDEA.md absorption gate) — additive
 
-**`aitri approve 1` now scans downstream artifacts for IDEA.md references before executing the absorb + unlink** (additive — new event type `approve_preflight_autofix`, new error message surface; no schema field changed; no existing event-shape modified). Closes the producer-side gap of the alpha.17 → alpha.22 → alpha.24 → alpha.25 → alpha.26 → alpha.27 hotfix arc per [ADR-031 Addendum 2](../DECISIONS.md#addendum-2--2026-05-03-alpha27--producer-side-at-approve-time-pre-flight-scan).
+**`aitri approve 1` now scans downstream artifacts for IDEA.md references before executing the absorb + unlink** (additive — new event type `approve_preflight_autofix`, new error message surface; no schema field changed; no existing event-shape modified). Closes the producer-side gap of the alpha.17 → alpha.22 → alpha.24 → alpha.25 → alpha.26 → alpha.27 hotfix arc per [ADR-031 Addendum 2](../archive/DECISIONS-2.0.md#addendum-2--2026-05-03-alpha27--producer-side-at-approve-time-pre-flight-scan).
 
 **Behaviour change for subproducts: minimal.** No artifact field changed; no `.aitri` field added or removed; existing `upgrade_migration` event shape unchanged. New event type `approve_preflight_autofix` is additive — old readers ignore unknown event types per the existing reader-guidance contract (SCHEMA.md: "unknown event types MUST be tolerated").
 
@@ -806,7 +1098,7 @@ The next-actions ladder (consumed indirectly by subproducts via `aitri status --
 
 ## v2.0.0-alpha.25 (2026-05-03) — orphan IDEA.md classified-ref handling — additive
 
-**`aitri adopt --upgrade` now classifies stale IDEA.md references into three buckets and auto-fixes the structural ones in fields Aitri owns** (additive — no schema change, no event-shape change, finding text is CLI-only and not part of any subproduct contract). Refines alpha.24's all-or-nothing pre-flight scan into a schema-aware classifier per [ADR-031](../DECISIONS.md#adr-031--2026-05-03--destructive-migrations-structural-auto-fix-where-aitri-owns-the-schema-honor-system-elsewhere).
+**`aitri adopt --upgrade` now classifies stale IDEA.md references into three buckets and auto-fixes the structural ones in fields Aitri owns** (additive — no schema change, no event-shape change, finding text is CLI-only and not part of any subproduct contract). Refines alpha.24's all-or-nothing pre-flight scan into a schema-aware classifier per [ADR-031](../archive/DECISIONS-2.0.md#adr-031--2026-05-03--destructive-migrations-structural-auto-fix-where-aitri-owns-the-schema-honor-system-elsewhere).
 
 **No subproduct-visible contract change.** All effects are confined to the upgrade migration's behavior on `04_IMPLEMENTATION_MANIFEST.json` array elements (`files_created[*]`, `files_modified[*]`, `test_files[*]`) plus the `validatorGap` finding's `reason` text. Subproducts that read `.aitri.upgradeFindings[]` continue to receive the same shape (`{category, target, transform, reason, recordedAt}`) — only the `reason` text is more precise.
 
@@ -1110,7 +1402,7 @@ Second staged pre-release on branch `feat/upgrade-protocol`. No schema field cha
 - Makes the default recommendation explicit (commit `.aitri`) and enumerates the consequences of gitignoring it (Hub change detection breaks, drift baseline is per-machine, approval state is per-machine, `reconcileState.baseRef` references untracked state).
 - Documents that the current schema mixes shared state (`approvedPhases`, `artifactHashes`, `events[]`, …) and per-machine state (`lastSession.when`, `reconcileState.lastRun`, `reconcileState.baseRef`) in one file. Explicit trade-off rather than unstated asymmetry.
 - **Subproduct impact:** Hub and other consumers MUST NOT treat a missing `.aitri` on a fresh clone as corruption — it is a valid state for projects that chose to gitignore. Updated guidance in the section addresses this directly.
-- Tension tracked as [ADR-028](../DECISIONS.md#adr-028--2026-04-24--open-question-aitri-mixes-shared-and-per-machine-state) (open question; `.aitri/local.json` split deferred until a second signal).
+- Tension tracked as [ADR-028](../archive/DECISIONS-2.0.md#adr-028--2026-04-24--open-question-aitri-mixes-shared-and-per-machine-state) (open question; `.aitri/local.json` split deferred until a second signal).
 
 **`adopt --upgrade --dry-run` — new CLI flag (safety infrastructure)**
 - Runs the full diagnose pipeline and prints the report with `(DRY-RUN — no changes written)` banner and `◻️` markers, without writing artifacts, mutating `.aitri`, appending `upgrade_migration` events, or regenerating agent instruction files.

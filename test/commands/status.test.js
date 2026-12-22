@@ -262,6 +262,93 @@ describe('cmdStatus --json', () => {
     assert.ok(scopes.includes('feature:alpha'));
   });
 
+  // FEATURE-ORDER-0729 (additive contract field): featureSummaries carry createdAt so
+  // consumers (Hub) can render a real feature timeline; null on pre-createdAt features.
+  it('--json features[] carries additive createdAt (null when absent) (FEATURE-ORDER-0729)', () => {
+    const dir = tmpDir();
+    initFlatProject({ dir, rootDir: ROOT_DIR, err: (m) => { throw new Error(m); }, VERSION: '2.2.0' });
+    const mkFeature = (name, cfg) => {
+      const fDir = path.join(dir, 'features', name);
+      fs.mkdirSync(path.join(fDir, 'spec'), { recursive: true });
+      saveConfig(fDir, { projectName: name, artifactsDir: 'spec', ...cfg });
+    };
+    mkFeature('dated',   { createdAt: '2026-07-05T10:00:00Z' });
+    mkFeature('undated', {});
+
+    const result = captureJson(() => cmdStatus({ dir, VERSION: '2.2.0', args: ['--json'] }));
+    const byName = Object.fromEntries(result.features.map(f => [f.name, f]));
+    assert.equal(byName['dated'].createdAt, '2026-07-05T10:00:00Z', 'createdAt surfaced verbatim');
+    assert.equal(byName['undated'].createdAt, null, 'absent createdAt → explicit null, not undefined');
+    assert.ok('createdAt' in byName['undated'], 'field present even when null (stable shape)');
+  });
+
+  // VERIFY-ROUTING-0904: a green run awaiting its seal is not "Not run" — the label
+  // carries the counts and the seal pointer; nextAction is verify-complete, not a repeat.
+  it('text verify line — a green unsealed run shows its counts + "not sealed", nextAction is verify-complete', () => {
+    const dir = tmpDir();
+    initFlatProject({ dir, rootDir: ROOT_DIR, err: (m) => { throw new Error(m); }, VERSION: '0.1.52' });
+    const config = loadConfig(dir);
+    config.approvedPhases  = [1, 2, 3, 4];
+    config.completedPhases = [1, 2, 3, 4];
+    config.verifyPassed    = false;
+    config.verifyRanAt     = '2026-04-29T14:55:47.563Z';
+    config.lastVerifyRun   = { passed: 36, failed: 0, skipped: 0, manual: 0, at: '2026-04-29T14:55:47.563Z' };
+    saveConfig(dir, config);
+    const specDir = path.join(dir, config.artifactsDir || 'spec');
+    fs.mkdirSync(specDir, { recursive: true });
+    fs.writeFileSync(path.join(specDir, '01_REQUIREMENTS.json'), '{"functional_requirements":[]}');
+    fs.writeFileSync(path.join(specDir, '02_SYSTEM_DESIGN.md'), '# Design\n');
+    fs.writeFileSync(path.join(specDir, '03_TEST_CASES.json'), '{"test_cases":[]}');
+    fs.writeFileSync(path.join(specDir, '04_BUILD_REPORT.json'), '{"files_created":[]}');
+
+    const lines = [];
+    const orig = console.log.bind(console);
+    console.log = (...a) => lines.push(a.join(' '));
+    try { cmdStatus({ dir, VERSION: '0.1.52', args: [] }); } finally { console.log = orig; }
+    const text = lines.join('\n');
+    assert.ok(text.includes('36 passed / 0 failed — not sealed'), text);
+    assert.ok(!text.includes('Not run — required before deploy'), 'must not say Not run over a green run');
+    assert.ok(text.includes('aitri verify-complete'), 'the ladder names the seal as the next step');
+
+    const json = captureJson(() => cmdStatus({ dir, VERSION: '0.1.52', args: ['--json'] }));
+    assert.equal(json.nextAction, 'aitri verify-complete');
+  });
+
+  // Adversarial find (rc.17 pre-commit): a cascade deletes lastVerifyRun/verifyRanAt but not
+  // the event log; the snapshot's event fallback resurrected the pre-cascade green run and
+  // the new rung routed a re-approved phase 4 to verify-complete over nothing. No run
+  // timestamp → no run summary → "Not run" + verify-run, as before the change.
+  it('text verify line — a green run invalidated by a cascade (no verifyRanAt) is "Not run", nextAction verify-run', () => {
+    const dir = tmpDir();
+    initFlatProject({ dir, rootDir: ROOT_DIR, err: (m) => { throw new Error(m); }, VERSION: '0.1.52' });
+    const config = loadConfig(dir);
+    config.approvedPhases  = [1, 2, 3, 4];   // re-approved after the cascade, no new run
+    config.completedPhases = [1, 2, 3, 4];
+    config.verifyPassed    = false;
+    delete config.verifyRanAt;
+    delete config.lastVerifyRun;
+    config.events = [{ at: '2026-04-29T14:55:47.563Z', event: 'verify-run', phase: 'verify',
+                       passed: 36, failed: 0, skipped: 0, manual: 0 }];   // the ghost
+    saveConfig(dir, config);
+    const specDir = path.join(dir, config.artifactsDir || 'spec');
+    fs.mkdirSync(specDir, { recursive: true });
+    fs.writeFileSync(path.join(specDir, '01_REQUIREMENTS.json'), '{"functional_requirements":[]}');
+    fs.writeFileSync(path.join(specDir, '02_SYSTEM_DESIGN.md'), '# Design\n');
+    fs.writeFileSync(path.join(specDir, '03_TEST_CASES.json'), '{"test_cases":[]}');
+    fs.writeFileSync(path.join(specDir, '04_BUILD_REPORT.json'), '{"files_created":[]}');
+
+    const lines = [];
+    const orig = console.log.bind(console);
+    console.log = (...a) => lines.push(a.join(' '));
+    try { cmdStatus({ dir, VERSION: '0.1.52', args: [] }); } finally { console.log = orig; }
+    const text = lines.join('\n');
+    assert.ok(text.includes('Not run — required before deploy'), text);
+    assert.ok(!text.includes('36 passed'), 'the invalidated run must not be described');
+
+    const json = captureJson(() => cmdStatus({ dir, VERSION: '0.1.52', args: ['--json'] }));
+    assert.equal(json.nextAction, 'aitri verify-run');
+  });
+
   it('text features section — failing features first, counts shown for both pass and fail (v0.1.83+)', () => {
     const dir = tmpDir();
     initFlatProject({ dir, rootDir: ROOT_DIR, err: (m) => { throw new Error(m); }, VERSION: '0.1.83' });
@@ -313,6 +400,121 @@ describe('cmdStatus --json', () => {
     const idxPassed  = out.indexOf('alpha-passed');
     assert.ok(idxFailing >= 0 && idxPassed >= 0);
     assert.ok(idxFailing < idxPassed, 'failing features must be sorted before passing ones');
+  });
+
+  // FEATURE-ORDER-0729: creation order becomes visible — render-derived ordinal #N +
+  // created date, chronological within an attention rank; implementation order via the
+  // verify date. Nothing stored; undated features (pre-createdAt) sort last, no ordinal.
+  it('text features section — creation ordinals + chronological order within rank + dates (FEATURE-ORDER-0729)', () => {
+    const dir = tmpDir();
+    initFlatProject({ dir, rootDir: ROOT_DIR, err: (m) => { throw new Error(m); }, VERSION: '2.2.0' });
+    const rootCfg = loadConfig(dir);
+    rootCfg.approvedPhases = [1, 2, 3, 4, 5];
+    rootCfg.completedPhases = [1, 2, 3, 4, 5];
+    rootCfg.currentPhase = 5;
+    saveConfig(dir, rootCfg);
+
+    const mkFeature = (name, cfg) => {
+      const fDir = path.join(dir, 'features', name);
+      fs.mkdirSync(path.join(fDir, 'spec'), { recursive: true });
+      saveConfig(fDir, { projectName: name, artifactsDir: 'spec', ...cfg });
+    };
+    // Alphabetical order (aaa, mmm, zzz) deliberately contradicts creation order —
+    // zzz is the OLDEST. All three share the same attention rank (incomplete).
+    mkFeature('zzz-oldest',  { createdAt: '2026-07-01T10:00:00Z', approvedPhases: [1] });
+    mkFeature('aaa-newest',  { createdAt: '2026-07-20T10:00:00Z', approvedPhases: [1] });
+    mkFeature('mmm-undated', { approvedPhases: [1] });
+
+    let out = '';
+    const orig = console.log.bind(console);
+    console.log = (...a) => { out += a.join(' ') + '\n'; };
+    try { cmdStatus({ dir, VERSION: '2.2.0', args: [] }); } finally { console.log = orig; }
+
+    const idxOld = out.indexOf('zzz-oldest'), idxNew = out.indexOf('aaa-newest'), idxUn = out.indexOf('mmm-undated');
+    assert.ok(idxOld >= 0 && idxNew >= 0 && idxUn >= 0, 'all three features rendered');
+    assert.ok(idxOld < idxNew, 'creation order beats alphabetical within a rank');
+    assert.ok(idxNew < idxUn, 'undated features sort last within their rank');
+    assert.ok(out.includes('#1 zzz-oldest'), 'oldest feature carries ordinal #1');
+    assert.ok(out.includes('#2 aaa-newest'), 'second-created carries ordinal #2');
+    assert.ok(!/#\d+ mmm-undated/.test(out), 'undated feature gets no ordinal');
+    assert.ok(out.includes('created 07-01'), 'creation short-date rendered');
+  });
+
+  it('text features section — verified date surfaces implementation recency (FEATURE-ORDER-0729)', () => {
+    const dir = tmpDir();
+    initFlatProject({ dir, rootDir: ROOT_DIR, err: (m) => { throw new Error(m); }, VERSION: '2.2.0' });
+    const rootCfg = loadConfig(dir);
+    rootCfg.approvedPhases = [1, 2, 3, 4, 5];
+    rootCfg.completedPhases = [1, 2, 3, 4, 5];
+    rootCfg.currentPhase = 5;
+    saveConfig(dir, rootCfg);
+    const fDir = path.join(dir, 'features', 'sealed-one');
+    fs.mkdirSync(path.join(fDir, 'spec'), { recursive: true });
+    saveConfig(fDir, {
+      projectName: 'sealed-one', artifactsDir: 'spec',
+      createdAt: '2026-07-05T10:00:00Z',
+      approvedPhases: [1, 2, 3, 4, 5], completedPhases: [1, 2, 3, 4, 5], currentPhase: 5,
+      verifyPassed: true, verifySummary: { passed: 3, failed: 0, skipped: 0, total: 3 },
+      verifyRanAt: '2026-07-18T09:00:00Z',
+    });
+
+    let out = '';
+    const orig = console.log.bind(console);
+    console.log = (...a) => { out += a.join(' ') + '\n'; };
+    try { cmdStatus({ dir, VERSION: '2.2.0', args: [] }); } finally { console.log = orig; }
+
+    assert.ok(out.includes('verified 07-18'), 'verify recency date rendered next to the verify state');
+    assert.ok(out.includes('created 07-05'), 'creation date rendered on the same line');
+  });
+
+  // Batch-adversarial find: .aitri is hand-editable committed JSON — a numeric createdAt
+  // crashed the ordinal sort (localeCompare on a number). Same defect class as the rc.10
+  // severity.padEnd crash: garbage state degrades, never crashes the read surface.
+  it('non-string createdAt degrades to undated — no crash, no ordinal, no leak into --json (FEATURE-ORDER-0729)', () => {
+    const dir = tmpDir();
+    initFlatProject({ dir, rootDir: ROOT_DIR, err: (m) => { throw new Error(m); }, VERSION: '2.2.0' });
+    const mkFeature = (name, cfg) => {
+      const fDir = path.join(dir, 'features', name);
+      fs.mkdirSync(path.join(fDir, 'spec'), { recursive: true });
+      saveConfig(fDir, { projectName: name, artifactsDir: 'spec', ...cfg });
+    };
+    mkFeature('numeric-date', { createdAt: 1753900000000, approvedPhases: [1] });
+    mkFeature('good-a',       { createdAt: '2026-07-02T10:00:00Z', approvedPhases: [1] });
+    mkFeature('good-b',       { createdAt: '2026-07-09T10:00:00Z', approvedPhases: [1] });
+
+    let out = '';
+    const orig = console.log.bind(console);
+    console.log = (...a) => { out += a.join(' ') + '\n'; };
+    try { cmdStatus({ dir, VERSION: '2.2.0', args: [] }); } finally { console.log = orig; }
+
+    assert.ok(out.includes('#1 good-a') && out.includes('#2 good-b'), 'dated features keep their ordinals');
+    assert.ok(!/#\d+ numeric-date/.test(out), 'numeric createdAt gets no ordinal');
+    assert.ok(!/numeric-date.*· created/.test(out), 'no dangling created label for garbage date');
+
+    const result = captureJson(() => cmdStatus({ dir, VERSION: '2.2.0', args: ['--json'] }));
+    const byName = Object.fromEntries(result.features.map(f => [f.name, f]));
+    assert.equal(byName['numeric-date'].createdAt, null, 'non-string createdAt must not leak into the ISO|null contract');
+  });
+
+  it('createdAt ties break by name — ordinals deterministic across filesystems (FEATURE-ORDER-0729)', () => {
+    const dir = tmpDir();
+    initFlatProject({ dir, rootDir: ROOT_DIR, err: (m) => { throw new Error(m); }, VERSION: '2.2.0' });
+    const mkFeature = (name, cfg) => {
+      const fDir = path.join(dir, 'features', name);
+      fs.mkdirSync(path.join(fDir, 'spec'), { recursive: true });
+      saveConfig(fDir, { projectName: name, artifactsDir: 'spec', ...cfg });
+    };
+    const sameInstant = '2026-07-10T10:00:00Z';
+    mkFeature('zeta-tie',  { createdAt: sameInstant, approvedPhases: [1] });
+    mkFeature('alpha-tie', { createdAt: sameInstant, approvedPhases: [1] });
+
+    let out = '';
+    const orig = console.log.bind(console);
+    console.log = (...a) => { out += a.join(' ') + '\n'; };
+    try { cmdStatus({ dir, VERSION: '2.2.0', args: [] }); } finally { console.log = orig; }
+
+    assert.ok(out.includes('#1 alpha-tie'), 'tie broken by name — alphabetical first gets #1');
+    assert.ok(out.includes('#2 zeta-tie'), 'tie broken by name — second alphabetical gets #2');
   });
 
   it('text output unaffected when --json flag absent', () => {
@@ -862,7 +1064,7 @@ describe('status text — scope provenance (FB-SCOPE-BLIND-0724)', () => {
       { id: 'BG-002', title: 'done', severity: 'low', status: 'verified' },
     ] });
     const out = statusText(dir);
-    assert.match(out, /bugs: {4}⚠️ {2}1 active bug \(open\/in-fix\) \[grid-ux\] — run: aitri feature bug grid-ux list/);
+    assert.match(out, /bugs: {4}⚠️ {2}1 unresolved bug \(1 open\/in-progress\) \[grid-ux\] — run: aitri feature bug grid-ux list/);
   });
 
   it('no active bugs anywhere → bugs line keeps the plain root pointer', () => {
@@ -872,6 +1074,50 @@ describe('status text — scope provenance (FB-SCOPE-BLIND-0724)', () => {
       { id: 'BG-001', title: 'done', severity: 'low', status: 'verified' },
     ] });
     const out = statusText(dir);
-    assert.match(out, /bugs: {4}no active bugs — run: aitri bug list/);
+    assert.match(out, /bugs: {4}no unresolved bugs — run: aitri bug list/);
+  });
+});
+
+// ── BUG-STATE-VISIBLE-0909: the bugs line says what its count is made of ─────────
+// Field case (T-Ledger, 2026-09-09): 2 open + 9 fixed rendered "11 active bugs (open/in-fix)"
+// and the nine already-fixed bugs were re-triaged as live defects session after session.
+describe('status — active vs fixed bugs are told apart (BUG-STATE-VISIBLE-0909)', () => {
+  const captureText = (fn) => {
+    let out = '';
+    const orig = process.stdout.write.bind(process.stdout);
+    process.stdout.write = (chunk) => { out += chunk; return true; };
+    try { fn(); } finally { process.stdout.write = orig; }
+    return out;
+  };
+  const statusText = (dir) => captureText(() => cmdStatus({ dir, VERSION: '0.1.52', args: [] }));
+  const statusJson = (dir) => captureJson(() => cmdStatus({ dir, VERSION: '0.1.52', args: ['--json'] }));
+
+  it('text: names the open/in-progress and fixed-awaiting-verify parts of the count', () => {
+    const dir = tmpDir();
+    initFlatProject({ dir, rootDir: ROOT_DIR, err: (m) => { throw new Error(m); }, VERSION: '0.1.52' });
+    fs.writeFileSync(path.join(dir, 'spec', 'BUGS.json'), JSON.stringify({ bugs: [
+      { id: 'BG-001', title: 'live',     severity: 'high',   status: 'open' },
+      { id: 'BG-002', title: 'claimed',  severity: 'high',   status: 'fixed' },
+      { id: 'BG-003', title: 'claimed2', severity: 'medium', status: 'fixed' },
+      { id: 'BG-004', title: 'done',     severity: 'low',    status: 'verified' },
+    ] }));
+    const out = statusText(dir);
+    assert.match(out, /bugs: {4}⚠️ {2}3 unresolved bugs \(1 open\/in-progress · 2 fixed awaiting verify\)/);
+  });
+
+  it('--json: additive bugs.active + bugs.fixed; bugs.open keeps its historical meaning (active + fixed)', () => {
+    const dir = tmpDir();
+    initFlatProject({ dir, rootDir: ROOT_DIR, err: (m) => { throw new Error(m); }, VERSION: '0.1.52' });
+    fs.writeFileSync(path.join(dir, 'spec', 'BUGS.json'), JSON.stringify({ bugs: [
+      { id: 'BG-001', title: 'live',    severity: 'high',   status: 'open' },
+      { id: 'BG-002', title: 'live2',   severity: 'low',    status: 'in_progress' },
+      { id: 'BG-003', title: 'claimed', severity: 'medium', status: 'fixed' },
+      { id: 'BG-004', title: 'done',    severity: 'low',    status: 'closed' },
+    ] }));
+    const j = statusJson(dir);
+    assert.equal(j.bugs.open,   3, 'open = open|in_progress|fixed — unchanged contract');
+    assert.equal(j.bugs.active, 2, 'active = open|in_progress');
+    assert.equal(j.bugs.fixed,  1, 'fixed = fixed awaiting verification');
+    assert.equal(j.bugs.active + j.bugs.fixed, j.bugs.open);
   });
 });

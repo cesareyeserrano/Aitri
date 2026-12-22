@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { cmdResume } from '../../lib/commands/resume.js';
+import { cmdResume, refStateWord } from '../../lib/commands/resume.js';
+import { execFileSync } from 'child_process';
 import { hashArtifact } from '../../lib/state.js';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -347,6 +348,29 @@ describe('cmdResume() — next action logic', () => {
   it('suggests verify-run when all 4 core phases approved but verify not passed', () => {
     const out = resume({ approvedPhases: [1, 2, 3, 4] });
     assert.ok(out.includes('verify-run'), 'must suggest verify-run when 4 phases approved');
+    assert.ok(out.includes('Verify: ⬜ Not run'), 'no run recorded → Not run');
+  });
+
+  // VERIFY-ROUTING-0904: a green run awaiting its seal is not "Not run".
+  it('a green unsealed verify-run renders its counts + "not sealed", not "Not run"', () => {
+    const out = resume({
+      approvedPhases: [1, 2, 3, 4], completedPhases: [1, 2, 3, 4],
+      verifyRanAt: '2026-04-29T14:55:47.563Z',
+      lastVerifyRun: { passed: 36, failed: 0, skipped: 0, manual: 0, at: '2026-04-29T14:55:47.563Z' },
+    });
+    assert.ok(out.includes('Verify: ⬜ 36 passed / 0 failed — not sealed'), out);
+    assert.ok(!out.includes('Verify: ⬜ Not run'), 'must not say Not run over a green run');
+    assert.ok(out.includes('verify-complete'), 'the next step is the seal');
+  });
+
+  it('a green run the cascade invalidated (events only, no verifyRanAt) stays "Not run"', () => {
+    const out = resume({
+      approvedPhases: [1, 2, 3, 4], completedPhases: [1, 2, 3, 4],
+      events: [{ at: '2026-04-29T14:55:47.563Z', event: 'verify-run', phase: 'verify',
+                 passed: 36, failed: 0, skipped: 0, manual: 0 }],
+    });
+    assert.ok(out.includes('Verify: ⬜ Not run'), out);
+    assert.ok(!out.includes('36 passed'), 'the invalidated run must not be described');
   });
 
   it('suggests aitri validate when all phases approved and verify passed', () => {
@@ -611,12 +635,27 @@ describe('cmdResume() — Security Audit nudge (ADR-051)', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  it('does NOT suggest it once audited and requirements unchanged', () => {
+  it('does NOT suggest it once audited for THIS requirements version (hash stamp + report present — rc.25, D-10)', () => {
+    const dir = tmpDir();
+    writeFile(dir, '.aitri', minimalConfig({
+      ...phase4Approved,
+      securityAuditLastAt: '2000-01-01T00:00:00.000Z',            // an OLD timestamp: mtime no longer decides
+      securityAuditReqHash: hashArtifact(securityRequirementsJson),
+    }));
+    writeFile(dir, '01_REQUIREMENTS.json', securityRequirementsJson);
+    writeFile(dir, 'AUDIT_REPORT.md', '# Audit\n\n## Security\n');
+    const out = captureStdout(() => cmdResume({ dir }));
+    assert.doesNotMatch(out, /aitri audit security/);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('a legacy timestamp-only stamp re-suggests once (no hash to compare), even with a future timestamp', () => {
     const dir = tmpDir();
     writeFile(dir, '.aitri', minimalConfig({ ...phase4Approved, securityAuditLastAt: '2999-01-01T00:00:00.000Z' }));
     writeFile(dir, '01_REQUIREMENTS.json', securityRequirementsJson);
     const out = captureStdout(() => cmdResume({ dir }));
-    assert.doesNotMatch(out, /aitri audit security/);
+    assert.match(out, /aitri audit security/);
+    assert.match(out, /Requirements changed since the last security audit/);
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
@@ -627,5 +666,125 @@ describe('cmdResume() — Security Audit nudge (ADR-051)', () => {
     const out = captureStdout(() => cmdResume({ dir }));
     assert.match(out, /Requirements changed since the last security audit/);
     fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+// ── BUG-STATE-VISIBLE-0909 — resume tells "still broken" from "fixed, awaiting verify",
+// names a non-fresh verify ref on the feature line, and renders the narrative LAST, framed
+// as unverified, flagged when the counts it was written against have moved.
+describe('cmdResume() — bug state visible (BUG-STATE-VISIBLE-0909)', () => {
+  it('lists active bugs under Open Bugs and fixed ones under their own section, each with its status', () => {
+    const dir = tmpDir();
+    writeFile(dir, '.aitri', minimalConfig({ approvedPhases: [1, 2, 3, 4] }));
+    writeFile(dir, 'BUGS.json', JSON.stringify({ bugs: [
+      { id: 'BG-001', title: 'still broken',   severity: 'high',   status: 'open' },
+      { id: 'BG-002', title: 'being fixed',    severity: 'low',    status: 'in_progress' },
+      { id: 'BG-003', title: 'claimed fixed',  severity: 'high',   status: 'fixed' },
+      { id: 'BG-004', title: 'done',           severity: 'low',    status: 'verified' },
+    ] }));
+    const out = captureStdout(() => cmdResume({ dir }));
+    const openAt  = out.indexOf('## Open Bugs');
+    const fixedAt = out.indexOf('## Fixed Bugs — awaiting verification');
+    assert.ok(openAt > -1 && fixedAt > openAt, 'both sections, fixed after open');
+    const openSection  = out.slice(openAt, fixedAt);
+    const fixedSection = out.slice(fixedAt);
+    assert.match(openSection, /\*\*BG-001\*\* \[high\] \[open\] still broken/);
+    assert.match(openSection, /\*\*BG-002\*\* \[low\] \[in_progress\] being fixed/);
+    assert.ok(!openSection.includes('BG-003'), 'a fixed bug is not an open bug');
+    assert.match(fixedSection, /\*\*BG-003\*\* \[high\] \[fixed\] claimed fixed/);
+    assert.match(fixedSection, /aitri bug verify <id>/);
+    assert.match(fixedSection, /bug update <id> --tc TC-NNN/);
+    assert.match(fixedSection, /do not re-triage/);
+    assert.ok(!out.includes('BG-004'), 'verified bugs are not listed');
+  });
+
+  it('only fixed bugs → no Open Bugs section, just the awaiting-verification one', () => {
+    const dir = tmpDir();
+    writeFile(dir, '.aitri', minimalConfig({ approvedPhases: [1, 2, 3, 4] }));
+    writeFile(dir, 'BUGS.json', JSON.stringify({ bugs: [{ id: 'BG-001', title: 'claimed', severity: 'medium', status: 'fixed' }] }));
+    const out = captureStdout(() => cmdResume({ dir }));
+    assert.ok(!out.includes('## Open Bugs'));
+    assert.ok(out.includes('## Fixed Bugs — awaiting verification'));
+  });
+
+  it('the narrative renders after the state sections, directly before Next Action, framed as unverified', () => {
+    const dir = tmpDir();
+    writeFile(dir, '.aitri', minimalConfig({
+      approvedPhases: [1, 2, 3, 4],
+      lastSession:    { at: '2026-06-06T10:00:00.000Z', agent: 'claude', event: 'checkpoint' },
+      sessionContext: { text: 'BG-001 still open, decide X next', at: '2026-06-06T10:00:00.000Z' },
+    }));
+    writeFile(dir, 'BUGS.json', JSON.stringify({ bugs: [{ id: 'BG-001', title: 'x', severity: 'low', status: 'open' }] }));
+    const out = captureStdout(() => cmdResume({ dir }));
+    const bugsAt = out.indexOf('## Open Bugs');
+    const scAt   = out.indexOf('## Session Context');
+    const nextAt = out.indexOf('## Next Action');
+    assert.ok(bugsAt > -1 && scAt > bugsAt && nextAt > scAt, 'order: bugs → session context → next action');
+    assert.match(out, /Agent-written narrative, saved .*Not verified by Aitri/);
+    assert.match(out, /sections above are current/);
+    assert.match(out, /belong in `aitri bug add` \/ `aitri backlog add`/);
+    assert.ok(out.includes('BG-001 still open, decide X next'), 'the text itself is still shown');
+  });
+
+  it('flags the narrative by CONTENT when the stamped bug/backlog counts have moved', () => {
+    const dir = tmpDir();
+    writeFile(dir, '.aitri', minimalConfig({
+      approvedPhases: [1, 2, 3, 4],
+      lastSession:    { at: '2026-06-06T10:00:00.000Z', agent: 'claude', event: 'checkpoint' },
+      sessionContext: { text: 'nine fixed, two open', at: '2026-06-06T10:00:00.000Z',
+                        stateAtSave: { activeBugs: 2, fixedBugs: 9, openBacklog: 17 } },
+    }));
+    // live state: 1 active, 0 fixed, 17 backlog → two of three counts moved
+    writeFile(dir, 'BUGS.json', JSON.stringify({ bugs: [{ id: 'BG-001', title: 'x', severity: 'low', status: 'open' }] }));
+    writeFile(dir, 'BACKLOG.json', JSON.stringify({ items: Array.from({ length: 17 }, (_, i) => ({ id: `BL-${String(i + 1).padStart(3, '0')}`, title: 't', priority: 'P3', status: 'open' })) }));
+    const out = captureStdout(() => cmdResume({ dir }));
+    assert.match(out, /State moved since this was written:\*\* open bugs 2 → 1 · fixed bugs 9 → 0 — its counts and "pending" items are dated/);
+    assert.ok(!/open backlog 17 → /.test(out), 'an unchanged count is not reported');
+  });
+
+  it('a narrative with no stamp (pre-rc.14) or matching counts is not flagged by content', () => {
+    const dir = tmpDir();
+    writeFile(dir, '.aitri', minimalConfig({
+      approvedPhases: [1, 2, 3, 4],
+      lastSession:    { at: '2026-06-06T10:00:00.000Z', agent: 'claude', event: 'checkpoint' },
+      sessionContext: { text: 'old style', at: '2026-06-06T10:00:00.000Z' },
+    }));
+    let out = captureStdout(() => cmdResume({ dir }));
+    assert.ok(!/State moved since/.test(out));
+    writeFile(dir, '.aitri', minimalConfig({
+      approvedPhases: [1, 2, 3, 4],
+      lastSession:    { at: '2026-06-06T10:00:00.000Z', agent: 'claude', event: 'checkpoint' },
+      sessionContext: { text: 'matching', at: '2026-06-06T10:00:00.000Z', stateAtSave: { activeBugs: 0, fixedBugs: 0, openBacklog: 0 } },
+    }));
+    out = captureStdout(() => cmdResume({ dir }));
+    assert.ok(!/State moved since/.test(out));
+  });
+
+  it('refStateWord names every non-fresh binding and stays silent for fresh/unbound/absent', () => {
+    assert.equal(refStateWord('stale'),       ' (stale)');
+    assert.equal(refStateWord('unreachable'), ' (unreachable)');
+    assert.equal(refStateWord('dirty'),       ' (dirty)');
+    assert.equal(refStateWord('fresh'),       '');
+    assert.equal(refStateWord('unbound'),     '', 'pinned degradation (no git / pre-rc.7) is not a warning');
+    assert.equal(refStateWord(undefined),     '');
+    assert.equal(refStateWord(null),          '');
+  });
+
+  it('a feature whose passed verify is bound to a commit not in history says (unreachable) on its own line', () => {
+    const dir = tmpDir();
+    const git = (args) => execFileSync('git', args, { cwd: dir, stdio: 'ignore' });
+    git(['init', '-q']);
+    git(['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '--allow-empty', '-q', '-m', 'init']);
+    writeFile(dir, '.aitri', minimalConfig({ approvedPhases: [1, 2, 3, 4, 5], completedPhases: [1, 2, 3, 4, 5] }));
+    writeFile(dir, 'features/f1/.aitri', JSON.stringify({
+      projectName: 'f1', artifactsDir: '', approvedPhases: [1, 2, 3, 4, 5], completedPhases: [1, 2, 3, 4, 5],
+      verifyPassed: true, verifySummary: { total: 3, passed: 3, failed: 0, skipped: 0 },
+      verifyRanRef: '0000000000000000000000000000000000000000', // never a commit here (ADR-085 → unreachable)
+    }));
+    writeFile(dir, 'features/f1/FEATURE_IDEA.md', '# f1');
+    const out = captureStdout(() => cmdResume({ dir }));
+    const line = out.split('\n').find(l => l.includes('**f1**'));
+    assert.ok(line, 'feature line present');
+    assert.match(line, /verify ✅ \(3 ✓ 0 ✗ 0 ⊘\) \(unreachable\)/);
   });
 });

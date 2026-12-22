@@ -17,8 +17,10 @@
 {{/IF_SCOPE_NOTE}}
 
 {{#IF_DISCOVERY}}
-## Approved discovery — the client's intent (primary source)
+## Approved discovery — the client's intent as the discovery restated it
 {{DISCOVERY}}
+
+> The discovery is a RESTATEMENT. Where the original brief below states a success criterion or a need in its own words, **the client's words win**: a discovery that quantified, qualified or scoped a criterion ("visible oscillations" → "one local maximum within 1000 ticks") has already narrowed the intent, and every FR derived from it inherits the narrowing. Name each such weakening explicitly in your findings.
 {{/IF_DISCOVERY}}
 
 {{#IF_ORIGINAL_BRIEF}}
@@ -38,20 +40,21 @@
 
 ## Coverage Audit Protocol
 1. Read the FULL artifacts, not just the summaries above: `{{ARTIFACTS_BASE}}/00_DISCOVERY.md` (if present), `{{ARTIFACTS_BASE}}/01_REQUIREMENTS.json` (its `original_brief` and `functional_requirements`), and any seed brief still on disk (`{{IDEA_FILE}}`). The summaries are orientation, not proof.
-2. **Re-derive the needs YOURSELF, first — before looking at the agent's map.** Extract every client-expressed need + the explicit out-of-scope boundaries straight from the seed/discovery/brief. Do this independently so your list is not anchored to what the agent already wrote.
-3. Trace each need to an FR — COVERED / PARTIAL / UNCOVERED.
-4. **Diff your list against the agent-declared coverage map (shown after this protocol, if present).** Only now look at the agent's map — your step-2 derivation must already be done, so it is not anchored to the agent's. This is the highest-value step:
+2. **Success criteria first.** List every success criterion the ORIGINAL brief / seed states (its `## Success Criteria`, or its own success wording), then the discovery's version of each, then the FR(s) that carry it and their priority. Any quantification, qualifier or scope the discovery or the FR added that the client did not state is a finding (narrowed intent), even when the audit later marks the need COVERED.
+3. **Re-derive the needs YOURSELF, first — before looking at the agent's map.** Extract every client-expressed need + the explicit out-of-scope boundaries straight from the seed/discovery/brief. Do this independently so your list is not anchored to what the agent already wrote.
+4. Trace each need to an FR — COVERED / PARTIAL / UNCOVERED.
+5. **Diff your list against the agent-declared coverage map (shown after this protocol, if present).** Only now look at the agent's map — your step-3 derivation must already be done, so it is not anchored to the agent's. This is the highest-value step:
    - **(a) Dropped need** — a need YOU derived that is absent from the coverage map (and from the FRs / no_go_zone). This is the silent scope loss the map exists to surface: report it UNCOVERED.
    - **(b) Wrongly excluded** — a map entry disposed `out_of_scope` that the seed actually requires. Report it as a mis-disposition.
    - **(c) Hollow coverage** — a map entry whose FR id does not actually cover the stated need (the FR is about something else). Report it PARTIAL/UNCOVERED.
-   A need the map omits AND you also miss is the residual the map cannot catch — which is why your independent re-derivation in step 2 comes first.
-5. Run the skeptical pass — drop genuinely out-of-scope and renamed-but-covered needs.
-6. Append surviving gaps to the "Requirements Coverage" section of AUDIT_REPORT.md.
-7. Present the Coverage Summary below.
+   A need the map omits AND you also miss is the residual the map cannot catch — which is why your independent re-derivation in step 3 comes first.
+6. Run the skeptical pass — drop genuinely out-of-scope and renamed-but-covered needs.
+7. Append surviving gaps to the "Requirements Coverage" section of AUDIT_REPORT.md.
+8. Present the Coverage Summary below.
 
 {{#IF_COVERAGE_MAP}}
-## Agent-declared coverage map (`disposition ← need`) — for step 4 ONLY
-The Phase-1 agent's OWN claim of "every need → where it went". Do NOT read this until your step-2 re-derivation is complete — it is the thing you are auditing, not a source. Diff your independent list against it (step 4).
+## Agent-declared coverage map (`disposition ← need`) — for step 5 ONLY
+The Phase-1 agent's OWN claim of "every need → where it went". Do NOT read this until your step-3 re-derivation is complete — it is the thing you are auditing, not a source. Diff your independent list against it (step 5).
 {{COVERAGE_MAP}}
 {{/IF_COVERAGE_MAP}}
 

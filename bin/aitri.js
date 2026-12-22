@@ -39,8 +39,9 @@ import { cmdTC }           from '../lib/commands/tc.js';
 import { cmdRehash }       from '../lib/commands/rehash.js';
 import { cmdExport }       from '../lib/commands/export.js';
 import { homedirCaptureNote } from '../lib/state.js';
+import { makeFlagValue }     from '../lib/flags.js';
 
-const VERSION   = '2.1.0';
+const VERSION   = '2.2.0';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir   = path.dirname(__dirname);
 const cwd       = process.cwd();
@@ -91,11 +92,9 @@ if (!NON_RESOLVING.has(cmd)) {
   if (captureNote) console.error(`⚠️  ${captureNote}`);
 }
 
-const flagValue = (flag) => {
-  const i = args.indexOf(flag);
-  if (i === -1 || i + 1 >= args.length) return null;
-  return args[i + 1];
-};
+// One flag reader for every command (lib/flags.js): `--flag value` / `--flag=value`; a
+// space-form value that looks like a flag fails closed with a stderr note (rc.25).
+const flagValue = makeFlagValue(args);
 
 // Known command names — the single list the unknown-command guard suggests from.
 // Kept next to the switch below; a new command must appear in both.

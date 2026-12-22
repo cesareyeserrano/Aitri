@@ -1270,8 +1270,11 @@ describe('cmdApprove() — feature approve 4 advances ROOT reconcile baseline (P
         aitriVersion: '2.0.0-rc.1',
         approvedPhases: [1, 2, 3], completedPhases: [1, 2, 3, 4],
       }));
+      // D1 (rc.24): the root baseline advances only over files the feature's build report
+      // DECLARES — so bar declares the file its "work" commit below adds. An undeclared
+      // commit would hold the root baseline (pinned in test/approve-baseline-hold.test.js).
       writeFile(barDir, 'spec/04_BUILD_REPORT.json',
-        '{"files_created":[{"path":"b"}]}');
+        '{"files_created":["newfile.txt"]}');
       gitInit(rootDir);
       gitAddCommit(rootDir, 'initial both features');
 
@@ -1314,6 +1317,10 @@ describe('cmdApprove() — FR snapshot for downstream phases (TPA-11)', () => {
       captureAll(() => cmdApprove({ dir, args: ['architecture'], err: noopErr }));
       const config = loadConfig(dir);
       assert.deepEqual((config.frSnapshots || {})['2'], ['FR-001', 'FR-002']);
+      // Cause C (rc.23): the content companion is written alongside the id set.
+      const content = (config.frContentSnapshots || {})['2'];
+      assert.deepEqual(Object.keys(content || {}).sort(), ['FR-001', 'FR-002']);
+      assert.ok(Object.values(content).every(h => /^[0-9a-f]{16}$/.test(h)), 'short sha256 per FR');
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
 
@@ -1350,7 +1357,7 @@ describe('cmdApprove() — upstream ordering gate + honest completion message (�
     try {
       writeFile(dir, 'spec/05_TRACEABILITY.json', '{"overall_status":"compliant","requirement_compliance":[]}');
       // Upstream of deploy (1,2,4) approved so the ordering gate passes — but phase 3 is NOT approved.
-      writeFile(dir, '.aitri', minimalConfig({ completedPhases: [5], approvedPhases: [1, 2, 4] }));
+      writeFile(dir, '.aitri', minimalConfig({ completedPhases: [5], approvedPhases: [1, 2, 4], verifyPassed: true }));
       const out = captureAll(() => cmdApprove({ dir, args: ['deploy'], err: noopErr }));
       assert.ok(!/All 5 phases complete/.test(out), 'must not falsely celebrate a half-approved pipeline');
       assert.ok(/pipeline is NOT complete/.test(out) && /\b3\b/.test(out), 'must name the unapproved phase (3)');
@@ -1361,7 +1368,7 @@ describe('cmdApprove() — upstream ordering gate + honest completion message (�
     const dir = tmpDir();
     try {
       writeFile(dir, 'spec/05_TRACEABILITY.json', '{"overall_status":"compliant","requirement_compliance":[]}');
-      writeFile(dir, '.aitri', minimalConfig({ completedPhases: [5], approvedPhases: [1, 2, 3, 4] }));
+      writeFile(dir, '.aitri', minimalConfig({ completedPhases: [5], approvedPhases: [1, 2, 3, 4], verifyPassed: true }));
       const out = captureAll(() => cmdApprove({ dir, args: ['deploy'], err: noopErr }));
       assert.ok(/All 5 phases complete and approved/.test(out), 'genuine completion must celebrate');
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }

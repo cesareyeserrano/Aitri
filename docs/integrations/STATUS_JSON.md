@@ -1,6 +1,6 @@
 # `aitri status --json` — Machine-Readable Project Snapshot
 
-**Aitri version:** v2.1.0+
+**Aitri version:** v2.2.0+
 **Stability:** Additive-only. Legacy fields (used by Hub pre-v0.1.77) preserved indefinitely.
 **Scope:** Single-machine CLI consumers. For remote (GitHub-URL) consumers, use `.aitri` + `spec/` directly per [SCHEMA.md](./SCHEMA.md) / [ARTIFACTS.md](./ARTIFACTS.md).
 
@@ -70,7 +70,12 @@ Exit code: `0` on success (even when the project has drift or blocking bugs — 
   // "do NOT treat it as a contract") — a consumer may render this as build progress but
   // MUST NOT gate, verify, or compute compliance from it.
   "buildPlan": { "epics": [ { "id": "EP-01", "title": "string", "status": "pending | in-progress | done | <other, tolerated>" } ], "summary": "string" } /* | null */,
-  "bugs":    { "total": N, "open": N, "blocking": N, "bySeverity": { "critical": N, "high": N, "medium": N, "low": N }, "openIds": ["BG-001", "..."], "parseErrors": ["root" /* | "feature:<name>" */] },
+  "bugs":    { "total": N, "open": N, "active": N, "fixed": N, "blocking": N, "bySeverity": { "critical": N, "high": N, "medium": N, "low": N }, "openIds": ["BG-001", "..."], "parseErrors": ["root" /* | "feature:<name>" */] },
+  // bugs.open = status open|in_progress|fixed (case-folded) — the historical meaning, kept.
+  // bugs.active (additive, v2.2.0-rc.14+) = open|in_progress: what is still broken and what the
+  // deploy gate can block on; bugs.fixed (additive, rc.14+) = fixed, awaiting verification (the
+  // developer's claim — `bug verify` or a passing linked TC promotes it). active + fixed === open.
+  // bySeverity and openIds are computed over ACTIVE bugs only (fixed excluded) — always were.
   // bugs.parseErrors (additive, v2.0.0-rc.158+): scopes whose BUGS.json EXISTS but failed to
   // parse. Their bugs are INVISIBLE to every counter above (the snapshot degrades by design,
   // rc.149 — the verify/reconcile/validate --ci GATES refuse instead). Non-empty parseErrors
@@ -99,11 +104,19 @@ Root pipeline phase list. One entry per phase, plus a synthetic `"verify"` entry
   "optional": false,
   "exists": true,
   "status": "not_started | in_progress | completed | approved",
-  "drift": false
+  "drift": false,
+  // identicalToLastApproved (additive, v2.2.0-rc.30+, WORKPLAN-1215 A2): the on-disk artifact
+  // hashes equal to .aitri#lastApprovedHashes[phase]. TRUE for every healthy approved, unchanged
+  // phase too — it is meaningful only together with `cascadePending` / `status !== "approved"`,
+  // where it marks a cascade-reset phase that came back byte-identical (the ladder proposes
+  // `complete`, approve shows the FR delta). false when no last-approved hash exists (phase
+  // approved before rc.29 / never) — never a false "identical".
+  "identicalToLastApproved": false,
+  "handoff": "ready | blocked"          // v2.2.0-rc.25+, additive: ONLY on the `discovery` optional entry while it exists and is not approved — the `Handoff decision` parsed from 00_DISCOVERY.md. `blocked` makes the top next action "re-validate discovery (waiting on the client)" instead of Phase 1
 }
 ```
 
-The `"verify"` entry uses `status: "passed" | "not_run"` and may include a `verifySummary` field — the summary persisted in `.aitri#verifySummary` at verify time, NOT re-read from the results file (it matches the file's `#summary` unless the file was edited after the run — exactly the case `resultsBinding: "mismatch"` flags; canonical shape in [ARTIFACTS.md](./ARTIFACTS.md): `total`, `passed`, `failed`, `skipped`, `skipped_e2e`, `skipped_no_marker`, `manual`, `manual_verified`). Its `drift` is `true` when the results file on disk no longer matches the run-binding stamp (v2.0.0-rc.148+ — previously hardcoded `false`). It also carries an additive `resultsBinding` field: `"bound" | "mismatch" | "no-stamp" | "missing-file"` — the run-binding state of `04_TEST_RESULTS.json` vs `.aitri#verifyResultsHash`. `status` stays `"passed"` even on a `"mismatch"` (the flag is sticky); read `drift`/`resultsBinding` for the current disk truth (v2.0.0-rc.148+).
+The `"verify"` entry uses `status: "passed" | "not_run"` and may include a `verifySummary` field — the summary persisted in `.aitri#verifySummary` at verify time, NOT re-read from the results file (it matches the file's `#summary` unless the file was edited after the run — exactly the case `resultsBinding: "mismatch"` flags; canonical shape in [ARTIFACTS.md](./ARTIFACTS.md): `total`, `passed`, `failed`, `skipped`, `skipped_e2e`, `skipped_no_marker`, `manual`, `manual_verified`). Its `drift` is `true` when the results file on disk no longer matches the run-binding stamp (v2.0.0-rc.148+ — previously hardcoded `false`). It also carries an additive `resultsBinding` field: `"bound" | "mismatch" | "no-stamp" | "missing-file"` — the run-binding state of `04_TEST_RESULTS.json` vs `.aitri#verifyResultsHash`. **v2.2.0-rc.7+ (additive, ADR-085):** it also carries `refState`: `"fresh" | "stale" | "dirty" | "unreachable" | "unbound"` — the verdict's binding to the code TREE it certified (`stale`/`unreachable` are deploy-blocking: behavioral code changed since the run, or the certified commit is gone from history; `dirty` = ran over uncommitted code, non-portable warn; `unbound` = non-git project or pre-rc.7 stamp, no gate effect). Consumers MUST NOT treat `status: "passed"` alone as deployable — the deploy gate already folds `refState` into `health.deployable`/`deploy reasons` (`verify_stale_ref`, `verify_ref_unreachable`). `status` stays `"passed"` even on a `"mismatch"` (the flag is sticky); read `drift`/`resultsBinding` for the current disk truth (v2.0.0-rc.148+).
 
 ---
 
@@ -124,7 +137,11 @@ reconstructing the location.
   "allCoreApproved": boolean,
   "verifyPassed": boolean,
   "driftPresent": boolean,
-  "nextPhase": N | null                // first non-approved core phase key, or null
+  "nextPhase": N | null,               // first non-approved core phase key, or null
+  "createdAt": "ISO string | null"     // additive v2.2.0-rc.2+ (FEATURE-ORDER-0729): feature
+                                       // creation timestamp from the feature's .aitri; null on
+                                       // features created before createdAt existed. Lets
+                                       // consumers render creation order / a feature timeline
 }
 ```
 
@@ -220,9 +237,9 @@ Reflects the off-pipeline code-change baseline recorded when build (phase 4) is 
 ```
 
 Semantics of `uncountedFiles`:
-- `null` when no baseline exists, the baseline is `mtime` (skipped to keep snapshot cheap), `state === 'pending'` (already known, no need to re-count), or git failed.
+- `null` when no baseline exists, the baseline is `mtime` (skipped to keep snapshot cheap), `state === 'pending'` (already known, no need to re-count), or git failed. Since v2.2.0-rc.35 also `null` in `aitri feature status <name> --json`: no command moves a feature's own baseline, so drift is counted at the root only.
 - `0` when the git baseline matches HEAD, **or** when every changed file matches the non-behavioral allowlist (build manifests, docs, dotfiles, CI configs, generated assets — see [exclusions](#allowlist) below).
-- `N > 0` when N **behavioral** files (excluding `spec/`, `.aitri`, `node_modules/`, plus the allowlist) have changed since the recorded baseline. Surfaces `aitri reconcile` as a priority-4 next-action with reason `"N file(s) changed outside pipeline since last build approval"`.
+- `N > 0` when N **behavioral** files (excluding `spec/`, `.aitri`, `node_modules/`, plus the allowlist) have changed since the recorded baseline. Since v2.2.0-rc.11 the exclusions are applied in the PROJECT's path frame, not git's repo frame — Aitri's own state and artifacts are never counted even when the project root is a repo subdir or the pipeline is a feature under `aitri/features/<name>/` (before, they were, and the count could never reach zero). Surfaces `aitri reconcile` as a priority-4 next-action with reason `"N file(s) changed outside pipeline since last build approval"`.
 
 ### Allowlist
 
@@ -260,7 +277,7 @@ Priority-ordered list of suggested commands. Priority is a stable small integer 
 | 2 | Drift on an approved phase (any pipeline), **or** an approved core artifact missing from disk (`artifact_missing`, v2.0.0-rc.149+ — emits `aitri validate` with severity `critical`) |
 | 3 | One or more critical/high bugs open, **or** unresolved upgrade findings (`upgradeFindings[]` non-empty on any pipeline — artifacts need agent re-authoring) |
 | 4 | `reconcileState.status === 'pending'` on root, **or** `reconcile.uncountedFiles > 0` (off-pipeline source changes detected at snapshot time). **Suppressed while any critical/high bug is open** — `reconcile --resolve` refuses under blocking bugs, so the ladder directs to priority 3 first |
-| 5 | Phase 4 approved but verify not yet passed (any pipeline) |
+| 5 | Phase 4 approved but verify not yet passed (any pipeline); a finished green run that is not sealed routes to `verify-complete` instead of repeating the battery (v2.2.0-rc.17+), **or** a passed verdict whose code binding is `stale`/`unreachable` (ADR-085) — except a sealed feature the root run covers (v2.2.0-rc.18+, ADR-093: the root run executed all its automated tests green at HEAD, so its re-verify rung is dropped) |
 | 6 | Pending phase work (any pipeline) |
 | 7 | All approved + verify passed: `aitri validate` (deploy-readiness confirmation) when the audit is missing/stale, **or** per-pipeline `verify-run` refresh suggestions when the audit is fresh but a pipeline's verify is stale (>14 days) |
 | 9 | Audit missing or stale (>60 days) |

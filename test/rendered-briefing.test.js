@@ -203,6 +203,41 @@ describe('persona/template drift canaries (C3 — known-drifted vocabulary must 
   });
 });
 
+// TEST-CRAFT-0904 — three test-authoring rules, each from a defect that fired in one
+// consumer project in one day. They are rhetorical (briefing text), so this suite is
+// their only detector: nothing mechanical stops the clause from being edited away.
+describe('Phase 3 test-craft rules (TEST-CRAFT-0904)', () => {
+  it('forbids a wall-clock budget asserted inside the suite, and names the reflex it produces', () => {
+    const out = renderPhase(3);
+    assert.match(out, /wall-clock budget asserted inside the suite measures the harness, not the code/i,
+      'the rule must survive edits — a perf budget under coverage instrumentation goes red on healthy code');
+    assert.match(out, /instrumentation multiplies elapsed time/i,
+      'the WHY must render: the second, instrumented pass is what breaks the assertion');
+    assert.match(out, /raised until it stops firing/i,
+      'the damage is the reflex (loosen the threshold), not the red run — that must be stated');
+    assert.match(out, /assert \*\*work done\*\* rather than time/i,
+      'the rule must offer the sound alternative, not just a prohibition');
+  });
+
+  it('requires a commit-pinning guard test to carry its own retirement instructions', () => {
+    const out = renderPhase(3);
+    assert.match(out, /guard test that pins something to a commit must carry its own retirement instructions/i,
+      'a guard whose failure has no documented resolution gets deleted — the move it exists to prevent');
+    assert.match(out, /re-anchor deliberately/i, 'the legitimate resolution must be named');
+    assert.match(out, /never delete, never comment out/i, 'the forbidden resolution must be named');
+  });
+
+  it('states that teardown is not guaranteed and fixtures must survive a killed run', () => {
+    const out = renderPhase(3);
+    assert.match(out, /Teardown is not guaranteed/i,
+      'a killed run never reaches finally/afterEach — fixtures must not rely on it');
+    assert.match(out, /sweep it at startup as well as in teardown/i,
+      'the startup sweep is what recovers from the PREVIOUS killed run');
+    assert.match(out, /Plant in a temp tree the test owns, never in the project/i,
+      'the primary rule (never plant in the project tree) must render');
+  });
+});
+
 describe('Phase 4 plan-first protocol (C8/ADR-071)', () => {
   function renderBuild({ failingTests = null } = {}) {
     return PHASE_DEFS[4].buildBriefing({
@@ -489,6 +524,50 @@ describe('coverage-signal sentence in Phase 3 briefing (RSRCH-ADOPT-0711 W4)', (
     assert.match(out, /line coverage does not predict fault detection/i, 'the caveat sentence');
     assert.match(out, /mutation score is the honest signal/i, 'the mutation pointer');
     assert.match(out, /coverage_goal/, 'anchored next to the coverage_goal schema literal');
+  });
+});
+
+// COVERAGE-CRITIQUE-0724: the minimum stops being silent — exclusions are enumerated,
+// argued, and reviewed. No count/ratio gates (ADR-077 ceiling stands); the burden is
+// inverted at the prompt + checkpoint layer.
+describe('declared exclusions — coverage/decomposition decisions (COVERAGE-CRITIQUE-0724)', () => {
+  it('Phase 3 briefing mandates per-AC case derivation across the taxonomy before writing TCs', () => {
+    const out = renderPhase(3);
+    assert.match(out, /## Case derivation — enumerate before you write, argue what you exclude/, 'derivation section present');
+    assert.match(out, /FLOORS, not targets/, 'anti-satisficing framing');
+    assert.match(out, /boundaries.*state transitions.*error\/failure paths.*concurrency.*idempotency.*adversarial input/s, 'the taxonomy');
+    assert.match(out, /a case that was never enumerated is a silent gap nobody approved/, 'the rationale for declaring');
+  });
+
+  it('Phase 3 Delivery Summary carries the Coverage decisions block; Human Review approves decisions not counts', () => {
+    const out = renderPhase(3);
+    assert.match(out, /Coverage decisions — considered and NOT covered:/, 'Delivery Summary block');
+    assert.match(out, /are ones YOU accept/, 'Human Review line');
+    assert.match(out, /coverage DECISIONS, not only TC counts/, 'decisions framing that does not dismiss the count lines above');
+    assert.match(out, /if you did not see it, ask the agent to re-present it/, 'locator clause — the block lives in the ephemeral Delivery Summary');
+    assert.match(out, /2\. Derive candidate cases per AC/, 'derivation is a numbered Instruction, not an optional aside');
+    assert.match(out, /only if that is literally true/, 'the "none" escape hatch stays clamped');
+    assert.match(out, /not every inapplicable dimension/, 'anti-padding guard on the exclusions list');
+  });
+
+  it('QA persona carries the incomplete-deliverable constraint', () => {
+    const out = renderPhase(3);
+    assert.match(out, /Stopping at the gate floor without declaring what you excluded and why is an incomplete deliverable/, 'persona constraint rendered');
+  });
+
+  it('Phase 1 briefing mandates arguing the story layer NOT written; Delivery Summary + Human Review carry it', () => {
+    const out = renderPhase(1);
+    assert.match(out, /Argue the story layer you did NOT write/, 'story-layer mandate present');
+    assert.match(out, /Story decomposition — considered and NOT split into stories:/, 'Delivery Summary block');
+    assert.match(out, /rejections YOU accept/, 'Human Review line');
+    assert.match(out, /One honest persona beats N padded ones/, 'anti-padding guard survives (no mandatory multi-persona)');
+    assert.match(out, /Rejected story candidates are recorded for the Delivery Summary/, 'self-check carries the declaration');
+    assert.match(out, /only if that is literally true/, 'the "none" escape hatch stays clamped');
+  });
+
+  it('PM persona carries the decomposition-decisions constraint', () => {
+    const out = renderPhase(1);
+    assert.match(out, /decomposition DECISIONS, not story counts/, 'persona constraint rendered');
   });
 });
 
