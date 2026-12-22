@@ -41,7 +41,7 @@ import { cmdExport }       from '../lib/commands/export.js';
 import { homedirCaptureNote } from '../lib/state.js';
 import { makeFlagValue }     from '../lib/flags.js';
 
-const VERSION   = '2.2.0-rc.35';
+const VERSION   = '2.2.0';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir   = path.dirname(__dirname);
 const cwd       = process.cwd();

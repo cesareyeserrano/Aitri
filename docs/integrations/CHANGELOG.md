@@ -18,6 +18,13 @@ A mixed upgrade (some additive, some breaking) is always `— breaking` — the 
 
 ---
 
+## v2.2.0 — 2026-12-22 — Stable promotion of rc.35; no contract change — additive
+
+The 2.2.0 line is promoted to stable. No schema, artifact, event, or command change relative
+to rc.35 — subproducts can treat `2.2.0` as equal to `2.2.0-rc.35`. Every entry of the line
+(rc.1–rc.35, below) is additive. Version headers across the five contract docs now read
+`v2.2.0+`.
+
 ## v2.2.0-rc.35 — 2026-12-19 — `feature status --json` no longer counts drift against the feature's own baseline — additive
 
 Value change, no field added, removed or retyped. In `aitri feature status <name> --json`, `reconcile.uncountedFiles` is `null` (already a documented value: not measured) and no `aitri reconcile` next action is derived from it. Root `status --json`, the surface Hub polls, is unchanged.

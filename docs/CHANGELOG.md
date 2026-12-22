@@ -6,3 +6,20 @@
 
 ---
 
+## [2.2.0] — 2026-12-22 — stable promotion of the 2.2.0 canary line (rc.1–rc.35)
+
+Owner-called promotion after field validation on a real consumer project (T-Ledger,
+2026-12-18: the rc.24–rc.33 routes run end to end on a 33-feature pipeline; the rehearsal's
+four finds were fixed at the root in rc.34, the two usability finds in rc.35). No code
+change versus `2.2.0-rc.35` — version identity only. Contract changes across the line are all
+`— additive` (`docs/integrations/CHANGELOG.md`). What the line shipped (rc entries in
+[the archive](archive/CHANGELOG-2.2.0-rc.md)):
+- **Verification you can trust** — the verdict is bound to the commit it certified (ADR-085), captured to a file not a pipe (ADR-088), a non-zero runner exit is a red run (ADR-095), TC ids are unique across pipelines (ADR-092), one root run covers the sealed features it ran (ADR-093), reconcile keeps a fresh verdict (ADR-094); root gates see blocking bugs in every scope (ADR-086).
+- **Change that stays honest** — approving build seals only the files its report declares (ADR-096); an edited or re-derived artifact shows its diff at approve (ADR-097); the amend route on a sealed project is safe and taught, with measured impact facts on `--resolve` (ADR-098); reconcile judges paths in the pipeline frame.
+- **The human sees what they approve** — one-to-three-line `IN SHORT` summary above the y/N, the narrowing sentences (debt, success criteria) printed at the gate (ADR-100), approval history kept past the event cap with its transport (ADR-099).
+- **Better specs and briefings** — discovery as a dialogue, argued coverage exclusions, NFR/AC-complete test plans, a compact test-plan projection in every briefing, four test-craft rules, backlog/bug records that can be amended (ADR-090/091), creation order and `features/INDEX.md` (ADR-089), CI run state in `validate` (ADR-087), `/aitri` slash command for Claude Code.
+
+Upgrade: `aitri adopt --upgrade` per project (schema is already canonical — version string
+only), then refresh the agent instruction files. A verify seal recorded before rc.21 over a
+non-zero runner exit resets at the next `verify-run`.
+
